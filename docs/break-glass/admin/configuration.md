@@ -57,7 +57,7 @@ Compiled into the backend; changing one is a code change (and, for the TTLs, a p
 
 | Setting | Value |
 |---|---|
-| Image | `ghcr.io/<owner>/tower-debug@sha256:5554edfd06b79c0bb295d4df063107016abc48334614c9e34440bc099b497b8c` (`DEBUG_IMAGE`) |
+| Image | `ghcr.io/<owner>/tower-debug@sha256:86a9de818af7be5a4d2c5e38c333fb5ad52aa77639ecbc9e4a9e9201af497cf9` (`DEBUG_IMAGE`) |
 | Name | `debug-<session id>` |
 | Command | `sh`, stdin and TTY |
 | User, group | 65532, 65532, `runAsNonRoot: true` |
