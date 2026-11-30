@@ -286,16 +286,19 @@ export function useReleaseContext(options: { argoPollMs?: number | null } = {}) 
     // A cloud environment (built from deploy runs) is a live environment too: declaring the same
     // name in cicd.yaml must not add a second, never-deployed card next to it.
     const liveNames = new Set([...rawEnvironments, ...cloud.environments].map(e => e.env.toLowerCase()));
-    const fallbackCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
+    // Lower placeholders take a live LOWER env's cluster only; an upper env with no declared cluster keeps the
+    // same-cluster default (any live env's cluster), as before.
+    const lowerCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
+    const sameClusterDefault = rawEnvironments[0]?.cluster ?? '';
     const result: EnvironmentSummary[] = [];
     const withArgo = (e: EnvironmentSummary) => attachArgoApplication(e, appName, argoStatusRaw);
     (pipelineOrder.lower ?? []).forEach(name => {
       if (liveNames.has(name.toLowerCase())) return;
-      result.push(withArgo(undeployedEnvironment(name, fallbackCluster)));
+      result.push(withArgo(undeployedEnvironment(name, lowerCluster)));
     });
     (pipelineOrder.upper ?? []).forEach(name => {
       if (liveNames.has(name.toLowerCase())) return;
-      result.push(withArgo(undeployedEnvironment(name, pipelineOrder.upperClusters?.[name] || fallbackCluster)));
+      result.push(withArgo(undeployedEnvironment(name, pipelineOrder.upperClusters?.[name] || sameClusterDefault)));
     });
     return result;
   }, [rawEnvironments, cloud.environments, pipelineOrder.lower, pipelineOrder.upper, pipelineOrder.upperClusters, appName, argoStatusRaw]);

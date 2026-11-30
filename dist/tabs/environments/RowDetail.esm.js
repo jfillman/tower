@@ -96,7 +96,7 @@ function RowDetailBody({ row, ctx, source }) {
     ] });
   }
   return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
-    !ctx.cloudBlock && def.tier === "flight" && /* @__PURE__ */ jsx(ClusterNote, { cluster: def.cluster ?? row.where }),
+    !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: def.cluster ?? row.where }),
     !ctx.cloudBlock && unfinished && row.state !== "new" && /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps }),
     /* @__PURE__ */ jsx(
       Subtabs,

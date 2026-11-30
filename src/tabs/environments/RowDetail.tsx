@@ -137,7 +137,7 @@ function RowDetailBody({ row, ctx, source }: RowProps & { source?: ValuesSource 
 
   return (
     <div className={c.wrap}>
-      {!ctx.cloudBlock && def.tier === 'flight' && <ClusterNote cluster={def.cluster ?? row.where} />}
+      {!ctx.cloudBlock && <ClusterNote cluster={def.cluster ?? row.where} />}
       {!ctx.cloudBlock && unfinished && row.state !== 'new' && <EnvLifecycle steps={lifecycle.steps} />}
       <Subtabs
         label={`${row.name} sections`}

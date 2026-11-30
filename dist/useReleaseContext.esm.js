@@ -117,16 +117,17 @@ function useReleaseContext(options = {}) {
   );
   const declaredEnvironments = useMemo(() => {
     const liveNames = new Set([...rawEnvironments, ...cloud.environments].map((e) => e.env.toLowerCase()));
-    const fallbackCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
+    const lowerCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
+    const sameClusterDefault = rawEnvironments[0]?.cluster ?? "";
     const result = [];
     const withArgo = (e) => attachArgoApplication(e, appName, argoStatusRaw);
     (pipelineOrder.lower ?? []).forEach((name) => {
       if (liveNames.has(name.toLowerCase())) return;
-      result.push(withArgo(undeployedEnvironment(name, fallbackCluster)));
+      result.push(withArgo(undeployedEnvironment(name, lowerCluster)));
     });
     (pipelineOrder.upper ?? []).forEach((name) => {
       if (liveNames.has(name.toLowerCase())) return;
-      result.push(withArgo(undeployedEnvironment(name, pipelineOrder.upperClusters?.[name] || fallbackCluster)));
+      result.push(withArgo(undeployedEnvironment(name, pipelineOrder.upperClusters?.[name] || sameClusterDefault)));
     });
     return result;
   }, [rawEnvironments, cloud.environments, pipelineOrder.lower, pipelineOrder.upper, pipelineOrder.upperClusters, appName, argoStatusRaw]);
