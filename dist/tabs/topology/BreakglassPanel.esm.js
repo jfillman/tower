@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useApi, discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { useHangarTokens } from '../../brand/tokens.esm.js';
 import { relativeTime } from '../../shared/format.esm.js';
+import { useClusterNote } from '../../environments/ClusterNote.esm.js';
 import { Button, Field } from '../../ui/index.esm.js';
 import { useBreakglassStyles, useBreakglassSessions, useNow, OpenSession, remaining, shortUser, breakglassApi } from './breakglassShared.esm.js';
 
@@ -36,6 +37,7 @@ function BreakglassPanel({
   const flight = tier === "upper";
   const holdAppOn = holdApp ?? flight;
   const sensitive = volumeAccess || mode === "live" && processAccess;
+  const clusterNote = useClusterNote(env.cluster);
   const data = useBreakglassSessions(appName, env.env, linkedSessionId);
   const { sessions, info: listInfo, load } = data;
   const waiting = sessions.some((s) => s.state === "requested" || s.state === "approved");
@@ -286,12 +288,13 @@ function BreakglassPanel({
           ] })
         ] })
       ] }),
+      clusterNote && /* @__PURE__ */ jsx("span", { className: classes.warn, "data-testid": "breakglass-cluster-unregistered", children: clusterNote }),
       /* @__PURE__ */ jsxs("div", { className: classes.actions, children: [
         /* @__PURE__ */ jsx(
           Button,
           {
             variant: "danger",
-            disabled: busy || ending || !reason.trim() || !!mine || !!mineElsewhere || listInfo.recordingsConfigured === false,
+            disabled: !!clusterNote || busy || ending || !reason.trim() || !!mine || !!mineElsewhere || listInfo.recordingsConfigured === false,
             onClick: start,
             children: startLabel()
           }

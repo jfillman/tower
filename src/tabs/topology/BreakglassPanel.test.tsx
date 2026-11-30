@@ -27,11 +27,16 @@ const calls: Array<{ url: string; init?: RequestInit }> = [];
 let listBody: unknown = { sessions: [], user: 'user:development/skyport-dev', recordingsConfigured: true };
 let postResponse: { status: number; body: unknown } = { status: 200, body: {} };
 let recording = '';
+// The fleet registry the panel reads (cluster-registry's /clusters): the environment's own cluster is registered unless a test says not.
+let registered: string[] = ['example-dev'];
 const mockFetch = jest.fn(async (url: string, init?: RequestInit) => {
   calls.push({ url, init });
   if (url.includes('/recording')) {
     const bytes = Buffer.from(recording);
     return { ok: true, status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+  }
+  if (url.endsWith('/clusters')) {
+    return { ok: true, status: 200, json: async () => ({ clusters: registered.map(name => ({ name, type: 'upper', roles: [], flight: true, onboarding: false })) }) };
   }
   const r = init?.method === 'POST' ? postResponse : { status: 200, body: listBody };
   return { ok: r.status < 300, status: r.status, json: async () => r.body };
@@ -84,6 +89,7 @@ beforeEach(() => {
   mockWrite.mockClear();
   listBody = { sessions: [], user: 'user:development/skyport-dev', recordingsConfigured: true };
   postResponse = { status: 200, body: {} };
+  registered = ['example-dev'];
 });
 
 const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
@@ -91,6 +97,17 @@ const flightRow = (over: Record<string, unknown>) => ({
   id: 'f1', app: 'sky-marshall', env: 'dev', pod: 'sky-marshall-abc', container: 'sky-marshall', mode: 'live', processAccess: true,
   volumeAccess: false, reason: 'hung connection', requester: 'user:development/skyport-dev', createdAt: at(-1), expiresAt: at(29),
   state: 'requested', tier: 'flight', durationMinutes: 30, ...over,
+});
+
+describe('BreakglassPanel on a cluster the registry does not list (M-5)', () => {
+  it('says so and will not start a session', async () => {
+    registered = ['eks-prod'];
+    await renderIt();
+    expect(screen.getByTestId('breakglass-cluster-unregistered').textContent).toContain('Cluster "example-dev" is not registered');
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'DNS lookups time out' } });
+    expect((screen.getByRole('button', { name: /Start recorded session/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false);
+  });
 });
 
 describe('BreakglassPanel', () => {

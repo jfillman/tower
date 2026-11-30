@@ -426,6 +426,20 @@ describe('buildOpsWallModel', () => {
     expect(m.landed.map(l => `${l.app}:${l.ok}`)).toEqual(['boarding-api:false', 'gate-api:true', 'gate-api:false']);
   });
 
+  it('names the environment own cluster on its attention items, and flags a cluster the registry does not list', () => {
+    const degraded = env({ env: 'prod', cluster: 'eks-prod', rolloutPhase: 'Degraded', deployed: true });
+    const orphan = env({ env: 'qa', cluster: 'eks-orphan', deployed: false });
+    const m = buildOpsWallModel(
+      inputs({ apps: [app('gate-api', [degraded, orphan])], registeredClusters: ['eks-man', 'eks-prod'] }),
+    );
+    const flagged = m.attention.filter(a => a.rule === 'cluster-unregistered');
+    expect(flagged.map(a => [a.env, a.cluster])).toEqual([['qa', 'eks-orphan']]);
+    expect(m.attention.filter(a => a.cluster === 'eks-prod').every(a => a.rule !== 'cluster-unregistered')).toBe(true);
+    // Registry not read: nothing is flagged.
+    const unknown = buildOpsWallModel(inputs({ apps: [app('gate-api', [orphan])] }));
+    expect(unknown.attention.some(a => a.rule === 'cluster-unregistered')).toBe(false);
+  });
+
   it('reports degraded envs once, not also their pods and sync', () => {
     const degraded = env({
       env: 'pre-prod',

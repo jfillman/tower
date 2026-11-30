@@ -1,16 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useApi, discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 
 function useRegisteredClusters(enabled = true) {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const [state, setState] = useState({ status: "loading" });
+  const apis = useRef({ discoveryApi, fetchApi });
+  apis.current = { discoveryApi, fetchApi };
   useEffect(() => {
     if (!enabled) return void 0;
     let live = true;
     (async () => {
       try {
-        const res = await fetchApi.fetch(`${await discoveryApi.getBaseUrl("cluster-registry")}/clusters`);
+        const res = await apis.current.fetchApi.fetch(`${await apis.current.discoveryApi.getBaseUrl("cluster-registry")}/clusters`);
         if (!res.ok) throw new Error(String(res.status));
         const body = await res.json();
         if (live) setState({ status: "ready", clusters: body.clusters ?? [] });
@@ -21,7 +23,7 @@ function useRegisteredClusters(enabled = true) {
     return () => {
       live = false;
     };
-  }, [enabled, discoveryApi, fetchApi]);
+  }, [enabled]);
   return state;
 }
 function flightClusterOptions(clusters, usedBy = {}) {
@@ -40,6 +42,11 @@ function flightClusterProblem(state, cluster) {
   const why = known ? "is registered but cannot host a Flight environment (it needs type upper and crossplaneReady)" : "is not in the cluster registry";
   return `Cluster "${cluster}" ${why}.${usable.length ? ` Registered upper clusters: ${usable.join(", ")}.` : ""}`;
 }
+function unregisteredClusterNote(state, cluster) {
+  if (state.status !== "ready" || !cluster) return void 0;
+  if (state.clusters.some((c) => c.name === cluster)) return void 0;
+  return `Cluster "${cluster}" is not registered in the fleet, so Tower cannot read its live state. Register it (apron fleet add) and it appears here.`;
+}
 
-export { flightClusterOptions, flightClusterProblem, useRegisteredClusters };
+export { flightClusterOptions, flightClusterProblem, unregisteredClusterNote, useRegisteredClusters };
 //# sourceMappingURL=registeredClusters.esm.js.map

@@ -152,6 +152,7 @@ export function AttentionPanel({
               <div className={c.rowTop}>
                 <span className={c.app}>{i.app}</span>
                 {i.env && <span className={c.envTag}>{i.env}</span>}
+                {i.cluster && <span className={c.envTag} data-testid="attention-cluster">{i.cluster}</span>}
                 <span className={c.rowTitle}>{i.title}</span>
               </div>
               {i.detail && (

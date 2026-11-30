@@ -3,6 +3,7 @@ import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api
 import { useHangarTokens } from '../../brand/tokens';
 import { relativeTime } from '../../shared/format';
 import type { EnvironmentSummary, EnvTier } from '../../types';
+import { useClusterNote } from '../../environments/ClusterNote';
 import { Button, Field } from '../../ui';
 import {
   OpenSession,
@@ -71,6 +72,7 @@ export function BreakglassPanel({
   const holdAppOn = holdApp ?? flight;
   const sensitive = volumeAccess || (mode === 'live' && processAccess);
 
+  const clusterNote = useClusterNote(env.cluster);
   const data = useBreakglassSessions(appName, env.env, linkedSessionId);
   const { sessions, info: listInfo, load } = data;
   const waiting = sessions.some(s => s.state === 'requested' || s.state === 'approved');
@@ -367,10 +369,11 @@ export function BreakglassPanel({
               </span>
             </label>
           )}
+          {clusterNote && <span className={classes.warn} data-testid="breakglass-cluster-unregistered">{clusterNote}</span>}
           <div className={classes.actions}>
             <Button
               variant="danger"
-              disabled={busy || ending || !reason.trim() || !!mine || !!mineElsewhere || listInfo.recordingsConfigured === false}
+              disabled={!!clusterNote || busy || ending || !reason.trim() || !!mine || !!mineElsewhere || listInfo.recordingsConfigured === false}
               onClick={start}
             >
               {startLabel()}

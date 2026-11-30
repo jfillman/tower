@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ownChartOf } from '../../environments/ownChart';
+import { ClusterNote } from '../../environments/ClusterNote';
 import { usePlatformConfig } from '../../platformConfig';
 import { RawValuesEditor } from '../../values/RawValuesEditor';
 import { makeStyles } from '@material-ui/core/styles';
@@ -124,10 +125,13 @@ function RowDetailBody({ row, ctx, source }: RowProps & { source?: ValuesSource 
     return () => clearInterval(id);
   }, [hasSource, valuesFileExists, unfinished, row.state]);
 
+  // The table's "—" is a display placeholder for "no cluster yet", not a cluster name.
+  const noteCluster = def.cluster ?? (row.where === '—' ? undefined : row.where);
   // A pull request is open for it but nothing exists yet: there is only progress to show, and nothing to edit.
   if (ghost) {
     return (
       <div className={c.wrap}>
+        {!ctx.cloudBlock && <ClusterNote cluster={noteCluster} />}
         <EnvLifecycle steps={lifecycle.steps} initiallyOpen />
         <div className={ui.note}>Nothing here can be edited until the environment exists. It appears in the table as it is created.</div>
       </div>
@@ -136,6 +140,7 @@ function RowDetailBody({ row, ctx, source }: RowProps & { source?: ValuesSource 
 
   return (
     <div className={c.wrap}>
+      {!ctx.cloudBlock && <ClusterNote cluster={noteCluster} />}
       {!ctx.cloudBlock && unfinished && row.state !== 'new' && <EnvLifecycle steps={lifecycle.steps} />}
       <Subtabs
         label={`${row.name} sections`}

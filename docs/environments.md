@@ -109,3 +109,18 @@ glidepath-api's `GET /v1/apps/{app}/previews` through the backend's `/previews` 
 removing the label on the PR starts or ends a preview. It is hidden when the app has none.
 - `src/ui/`: the shared kit.
 - `src/environmentRows.ts`: the read-only row builder.
+
+## Which cluster a view reads
+
+Every environment view takes the cluster from the environment's own record (the live objects Backstage found, the
+`cluster:` in `cicd.yaml`, or the fleet registry), never from "prod is the home cluster" or "everything else is the
+control plane". Overview, Deployments, Environments, Topology and break-glass name that cluster, and the Ops Wall
+puts it on each attention item.
+
+An environment whose cluster the fleet registry does not list says so ("Cluster X is not registered in the fleet, so
+Tower cannot read its live state"), the Ops Wall raises a `cluster-unregistered` item for it, and break-glass will not
+start a session on it. Register the cluster (`apron fleet add`) and the notice goes away. While the registry cannot be
+read, nothing is flagged.
+
+Backstage asks each cluster only for the custom resource kinds it serves (its API discovery decides), so a cluster
+without Argo Rollouts or Gateway API is not queried for them.

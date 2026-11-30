@@ -27,6 +27,7 @@ import { useFleetSlos } from '../../useFleetSlos.esm.js';
 import { ActivityPanel, ReleaseCalendarPanel, DoraPanel, DeploymentsPanel, PipelinesPanel, AttentionPanel, FitContext } from './opswall/panels.esm.js';
 import { useOpsStyles } from './opswall/styles.esm.js';
 import { FilterSelect, FilterChips } from '../../ui/index.esm.js';
+import { useRegisteredClusters } from '../../environments/registeredClusters.esm.js';
 import { usePlatformConfig } from '../../platformConfig.esm.js';
 import { TabSkeleton } from '../../ui/LoadState.esm.js';
 
@@ -158,6 +159,7 @@ function OpsWallDashboard({ fit = false }) {
     [provItems, appFilter]
   );
   const apiCompat = useApiCompatPending(records.data);
+  const registry = useRegisteredClusters();
   const model = useMemo(
     () => buildOpsWallModel({
       now,
@@ -172,6 +174,7 @@ function OpsWallDashboard({ fit = false }) {
       provisioning: provSignals,
       apiCompat: apiCompat.data,
       towerHref,
+      registeredClusters: registry.status === "ready" ? registry.clusters.map((r) => r.name) : void 0,
       appFilter
     }),
     [
@@ -187,6 +190,7 @@ function OpsWallDashboard({ fit = false }) {
       provSignals,
       apiCompat.data,
       towerHref,
+      registry,
       appFilter
     ]
   );

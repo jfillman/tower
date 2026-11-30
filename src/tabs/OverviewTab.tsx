@@ -17,6 +17,7 @@ import { RefreshButton } from '../RefreshButton';
 import { Fact, FactGrid, HEALTH_LABEL, healthColor, healthTone, Hint, PageHeader, Panel, Section, StatusChip, TabError, TabSkeleton, TextLink, Tooltip } from '../ui';
 import { useAppNotifications } from '../useAppNotifications';
 import { health, imageTag, isPreviewEnvName, previewPrNumber, type EnvironmentSummary } from '../types';
+import { ClusterNote } from '../environments/ClusterNote';
 import { usePlatformConfig } from '../platformConfig';
 import { AgentDefinitionPanel } from '../agentDefinition';
 import { CAP, capabilitiesOf } from '../serviceClass';
@@ -514,6 +515,7 @@ export function OverviewTab() {
           <Fact inline label="Cluster">
             {env.cluster || '—'}
           </Fact>
+          <ClusterNote cluster={env.cluster} />
         </div>
       );
     }
@@ -571,6 +573,7 @@ export function OverviewTab() {
               <Fact inline label="Namespace">
                 {env.namespace}
               </Fact>
+              <ClusterNote cluster={env.cluster} />
             </>
           )}
           {!opts?.skipImage && (

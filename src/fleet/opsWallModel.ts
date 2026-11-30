@@ -50,6 +50,8 @@ export interface AttentionItem {
   severity: Severity;
   app: string;
   env?: string;
+  /** The cluster the environment runs on (its own record's, M-5), when the item is about one. */
+  cluster?: string;
   title: string;
   detail?: string;
   /** When the condition started, if known. */
@@ -200,6 +202,8 @@ export interface OpsWallInputs {
   /** Open release PRs whose api-compat check reported (src/airspace/apiCompatPending.ts). Optional: GitHub-backed. */
   apiCompat?: ApiCompatPending[];
   towerHref: TowerHref;
+  /** The fleet registry's cluster names. Known: an environment on any other cluster is flagged. Undefined: not read, nothing is flagged. */
+  registeredClusters?: string[];
   /** Limits everything to these apps (the owner filter). Undefined = the whole fleet. */
   appFilter?: Set<string>;
 }
@@ -327,6 +331,8 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
 
   const attention: AttentionItem[] = [];
   const add = (item: AttentionItem) => attention.push(item);
+  const registered = input.registeredClusters ? new Set(input.registeredClusters) : undefined;
+  const unregistered = (cluster: string | undefined) => Boolean(registered && cluster && !registered.has(cluster));
 
   // ---- pipelines
   // Live runs (the last hour) and archived ones (the window) as one list of finished runs; the live copy
@@ -640,6 +646,20 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
   apps.forEach(a =>
     a.environments.forEach(e => {
       envsTotal += 1;
+      if (unregistered(e.cluster) && !e.cloud) {
+        add({
+          id: `cluster-unregistered:${a.appName}/${e.env}/${e.cluster}`,
+          rule: 'cluster-unregistered',
+          severity: 'warn',
+          app: a.appName,
+          env: e.env,
+          cluster: e.cluster,
+          title: `${e.env}'s cluster ${e.cluster} is not registered`,
+          detail: 'Tower reads a cluster only through the fleet registry: register it (apron fleet add) to see its live state.',
+          links: tower(href, a.appName, 'deployments', 'Deployment', { env: e.env }),
+        });
+        return;
+      }
       const h = health(e);
       // Out of sync is expected while a release or deploy run is applying it.
       const deploying = deployments.some(d => d.app === a.appName && d.env === e.env && d.kind !== 'rollout');
@@ -653,6 +673,7 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
           severity: 'critical',
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${e.env} is degraded`,
           detail:
             e.rolloutMessage ||
@@ -672,6 +693,7 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
           severity: 'warn',
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `Rollout in ${e.env} paused`,
           detail:
             c?.weight !== undefined
@@ -689,6 +711,7 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
           severity: 'warn',
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${e.env} is out of sync with git`,
           detail: e.argoAppName ? `Argo CD app ${e.argoAppName}` : undefined,
           since: e.argoReconciledAt,
@@ -707,6 +730,7 @@ export function buildOpsWallModel(input: OpsWallInputs): OpsWallModel {
           severity: 'warn',
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${sick.length} pod${sick.length === 1 ? '' : 's'} not ready in ${e.env}`,
           detail: sick
             .slice(0, 2)

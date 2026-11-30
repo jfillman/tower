@@ -17,6 +17,7 @@ import { RefreshButton } from '../RefreshButton.esm.js';
 import { PageHeader, Panel, FactGrid, Fact, TextLink, Section, healthColor, Hint, StatusChip, HEALTH_LABEL, healthTone } from '../ui/index.esm.js';
 import { useAppNotifications } from '../useAppNotifications.esm.js';
 import { isPreviewEnvName, imageTag, health, previewPrNumber } from '../types.esm.js';
+import { ClusterNote } from '../environments/ClusterNote.esm.js';
 import { usePlatformConfig } from '../platformConfig.esm.js';
 import { AgentDefinitionPanel } from '../agentDefinition.esm.js';
 import { capabilitiesOf, CAP } from '../serviceClass.esm.js';
@@ -417,7 +418,8 @@ function OverviewTab() {
               /* @__PURE__ */ jsx("span", { className: classes.envName, children: env.env }),
               /* @__PURE__ */ jsx(StatusChip, { tone: "neutral", dot: true, children: "Not yet deployed" })
             ] }),
-            /* @__PURE__ */ jsx(Fact, { inline: true, label: "Cluster", children: env.cluster || "\u2014" })
+            /* @__PURE__ */ jsx(Fact, { inline: true, label: "Cluster", children: env.cluster || "\u2014" }),
+            /* @__PURE__ */ jsx(ClusterNote, { cluster: env.cluster })
           ]
         },
         env.key
@@ -449,7 +451,8 @@ function OverviewTab() {
       /* @__PURE__ */ jsxs("div", { className: classes.facts, children: [
         env.cloud ? /* @__PURE__ */ jsx(Fact, { inline: true, label: env.cloud.resource?.kind ?? env.cloud.targetLabel, children: env.cloud.resource ? `${env.cloud.resource.name} \xB7 ${env.cloud.resource.region ?? env.cloud.targetLabel}` : env.cloud.targetLabel }) : /* @__PURE__ */ jsxs(Fragment, { children: [
           /* @__PURE__ */ jsx(Fact, { inline: true, label: "Cluster", children: env.cluster }),
-          /* @__PURE__ */ jsx(Fact, { inline: true, label: "Namespace", children: env.namespace })
+          /* @__PURE__ */ jsx(Fact, { inline: true, label: "Namespace", children: env.namespace }),
+          /* @__PURE__ */ jsx(ClusterNote, { cluster: env.cluster })
         ] }),
         !opts?.skipImage && /* @__PURE__ */ jsx(Fact, { inline: true, label: "Image", children: imageTag(env.image) }),
         env.cloud ? env.cloud.consoleUrl && /* @__PURE__ */ jsx(Fact, { inline: true, label: "Console", children: /* @__PURE__ */ jsxs(TextLink, { href: env.cloud.consoleUrl, children: [

@@ -1,6 +1,7 @@
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { useState, useRef, useEffect } from 'react';
 import { ownChartOf } from '../../environments/ownChart.esm.js';
+import { ClusterNote } from '../../environments/ClusterNote.esm.js';
 import { usePlatformConfig } from '../../platformConfig.esm.js';
 import { RawValuesEditor } from '../../values/RawValuesEditor.esm.js';
 import { makeStyles } from '@material-ui/core/styles';
@@ -88,13 +89,16 @@ function RowDetailBody({ row, ctx, source }) {
     const id = setInterval(() => refreshRef.current?.(), VALUES_FILE_POLL_MS);
     return () => clearInterval(id);
   }, [hasSource, valuesFileExists, unfinished, row.state]);
+  const noteCluster = def.cluster ?? (row.where === "\u2014" ? void 0 : row.where);
   if (ghost) {
     return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
+      !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: noteCluster }),
       /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps, initiallyOpen: true }),
       /* @__PURE__ */ jsx("div", { className: ui.note, children: "Nothing here can be edited until the environment exists. It appears in the table as it is created." })
     ] });
   }
   return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
+    !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: noteCluster }),
     !ctx.cloudBlock && unfinished && row.state !== "new" && /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps }),
     /* @__PURE__ */ jsx(
       Subtabs,
