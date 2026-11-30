@@ -89,14 +89,16 @@ function RowDetailBody({ row, ctx, source }) {
     const id = setInterval(() => refreshRef.current?.(), VALUES_FILE_POLL_MS);
     return () => clearInterval(id);
   }, [hasSource, valuesFileExists, unfinished, row.state]);
+  const noteCluster = def.cluster ?? (row.where === "\u2014" ? void 0 : row.where);
   if (ghost) {
     return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
+      !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: noteCluster }),
       /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps, initiallyOpen: true }),
       /* @__PURE__ */ jsx("div", { className: ui.note, children: "Nothing here can be edited until the environment exists. It appears in the table as it is created." })
     ] });
   }
   return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
-    !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: def.cluster ?? row.where }),
+    !ctx.cloudBlock && /* @__PURE__ */ jsx(ClusterNote, { cluster: noteCluster }),
     !ctx.cloudBlock && unfinished && row.state !== "new" && /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps }),
     /* @__PURE__ */ jsx(
       Subtabs,
