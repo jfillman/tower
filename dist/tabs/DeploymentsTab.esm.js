@@ -7,6 +7,7 @@ import { useReleaseContext, nicknameForImageTag } from '../useReleaseContext.esm
 import { useArgoActions } from '../useReleaseData.esm.js';
 import { useTektonPipelineRuns } from '../tekton/useTektonPipelineRuns.esm.js';
 import { RefreshButton } from '../RefreshButton.esm.js';
+import { ClusterNote } from '../environments/ClusterNote.esm.js';
 import { PageHeader, EmptyNote, Section, TierChip, Count, SectionTitle } from '../ui/index.esm.js';
 import { buildSupplyChainStages, PipelineFlow } from '../PipelineFlow.esm.js';
 import { useSignalRailStyles, deliveryTag, Rail } from '../SignalRail.esm.js';
@@ -252,6 +253,7 @@ function DeploymentsTab() {
         ] })
       }
     ),
+    !env.cloud && /* @__PURE__ */ jsx(ClusterNote, { cluster: env.cluster }),
     /* @__PURE__ */ jsx(ArgoCommandPanel, { env, argoActions, currentImage: liveImage, incomingImage }),
     /* @__PURE__ */ jsx(
       TroubleshootBanner,

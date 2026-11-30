@@ -98,6 +98,7 @@ function AttentionPanel({
             /* @__PURE__ */ jsxs("div", { className: c.rowTop, children: [
               /* @__PURE__ */ jsx("span", { className: c.app, children: i.app }),
               i.env && /* @__PURE__ */ jsx("span", { className: c.envTag, children: i.env }),
+              i.cluster && /* @__PURE__ */ jsx("span", { className: c.envTag, "data-testid": "attention-cluster", children: i.cluster }),
               /* @__PURE__ */ jsx("span", { className: c.rowTitle, children: i.title })
             ] }),
             i.detail && /* @__PURE__ */ jsx("div", { className: c.rowDetail, title: i.detail, children: i.detail })

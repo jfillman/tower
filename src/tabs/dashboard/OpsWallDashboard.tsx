@@ -35,6 +35,7 @@ import {
 } from './opswall/panels';
 import { useOpsStyles } from './opswall/styles';
 import { FilterChips, FilterSelect, TabSkeleton } from '../../ui';
+import { useRegisteredClusters } from '../../environments/registeredClusters';
 import { usePlatformConfig } from '../../platformConfig';
 
 // The Ops Wall: what is happening across the fleet right now and what needs a human. Every
@@ -202,6 +203,7 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
 
   const apiCompat = useApiCompatPending(records.data);
 
+  const registry = useRegisteredClusters();
   const model = useMemo(
     () =>
       buildOpsWallModel({
@@ -217,6 +219,7 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
         provisioning: provSignals,
         apiCompat: apiCompat.data,
         towerHref,
+        registeredClusters: registry.status === 'ready' ? registry.clusters.map(r => r.name) : undefined,
         appFilter,
       }),
     [
@@ -232,6 +235,7 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
       provSignals,
       apiCompat.data,
       towerHref,
+      registry,
       appFilter,
     ],
   );

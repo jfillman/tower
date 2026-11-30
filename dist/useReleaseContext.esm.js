@@ -23,6 +23,10 @@ function undeployedEnvironment(env, cluster) {
     resources: []
   };
 }
+function lowerClusterFallback(live, upperNames) {
+  const upper = new Set(upperNames.map((n) => n.toLowerCase()));
+  return live.find((e) => !upper.has(e.env.toLowerCase()) && e.cluster)?.cluster ?? "";
+}
 function attachArgoApplication(e, appName, argoStatusRaw) {
   const argoAppName = appName ? `${appName}-${e.env}` : void 0;
   if (!argoAppName || !argoStatusRaw[argoAppName]) return e;
@@ -113,7 +117,7 @@ function useReleaseContext(options = {}) {
   );
   const declaredEnvironments = useMemo(() => {
     const liveNames = new Set([...rawEnvironments, ...cloud.environments].map((e) => e.env.toLowerCase()));
-    const fallbackCluster = rawEnvironments[0]?.cluster ?? "";
+    const fallbackCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
     const result = [];
     const withArgo = (e) => attachArgoApplication(e, appName, argoStatusRaw);
     (pipelineOrder.lower ?? []).forEach((name) => {
@@ -347,5 +351,5 @@ function applyCloudPins(rows, pins) {
   });
 }
 
-export { MATRIX_ROW_CAP, applyCloudPins, attachArgoApplication, buildReleases, gitopsPrForEnv, gitopsPrForEnvAndImage, lastDeployedAt, nicknameForImageTag, parseGitopsPrTitle, useReleaseContext };
+export { MATRIX_ROW_CAP, applyCloudPins, attachArgoApplication, buildReleases, gitopsPrForEnv, gitopsPrForEnvAndImage, lastDeployedAt, lowerClusterFallback, nicknameForImageTag, parseGitopsPrTitle, useReleaseContext };
 //# sourceMappingURL=useReleaseContext.esm.js.map

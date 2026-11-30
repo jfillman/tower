@@ -119,6 +119,8 @@ function buildOpsWallModel(input) {
   const provisioning = input.provisioning.filter((p) => keep(p.name));
   const attention = [];
   const add = (item) => attention.push(item);
+  const registered = input.registeredClusters ? new Set(input.registeredClusters) : void 0;
+  const unregistered = (cluster) => Boolean(registered && cluster && !registered.has(cluster));
   const shownCategory = (pipeline) => !input.pipelineCategories || input.pipelineCategories.has(pipelineCategory(pipeline));
   const history = (input.history ?? []).filter((h) => keep(h.app));
   const finishedByKey = /* @__PURE__ */ new Map();
@@ -388,6 +390,20 @@ function buildOpsWallModel(input) {
   apps.forEach(
     (a) => a.environments.forEach((e) => {
       envsTotal += 1;
+      if (unregistered(e.cluster) && !e.cloud) {
+        add({
+          id: `cluster-unregistered:${a.appName}/${e.env}/${e.cluster}`,
+          rule: "cluster-unregistered",
+          severity: "warn",
+          app: a.appName,
+          env: e.env,
+          cluster: e.cluster,
+          title: `${e.env}'s cluster ${e.cluster} is not registered`,
+          detail: "Tower reads a cluster only through the fleet registry: register it (apron fleet add) to see its live state.",
+          links: tower(href, a.appName, "deployments", "Deployment", { env: e.env })
+        });
+        return;
+      }
       const h = health(e);
       const deploying = deployments.some((d) => d.app === a.appName && d.env === e.env && d.kind !== "rollout");
       const links = tower(href, a.appName, "deployments", "Deployment", { env: e.env });
@@ -400,6 +416,7 @@ function buildOpsWallModel(input) {
           severity: "critical",
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${e.env} is degraded`,
           detail: e.rolloutMessage || e.argoOperationMessage || (e.argoHealthStatus ? `Argo CD: ${e.argoHealthStatus}` : void 0),
           since: e.argoHealthSince,
@@ -416,6 +433,7 @@ function buildOpsWallModel(input) {
           severity: "warn",
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `Rollout in ${e.env} paused`,
           detail: c?.weight !== void 0 ? `canary at ${c.weight}%${c.step !== void 0 && c.steps ? `, step ${c.step + 1} of ${c.steps}` : ""}: waiting for promotion` : "waiting for promotion",
           links
@@ -428,6 +446,7 @@ function buildOpsWallModel(input) {
           severity: "warn",
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${e.env} is out of sync with git`,
           detail: e.argoAppName ? `Argo CD app ${e.argoAppName}` : void 0,
           since: e.argoReconciledAt,
@@ -446,6 +465,7 @@ function buildOpsWallModel(input) {
           severity: "warn",
           app: a.appName,
           env: e.env,
+          cluster: e.cluster,
           title: `${sick.length} pod${sick.length === 1 ? "" : "s"} not ready in ${e.env}`,
           detail: sick.slice(0, 2).map((p) => `${p.name} (${p.restarts} restart${p.restarts === 1 ? "" : "s"})`).join(", "),
           links: tower(href, a.appName, "topology", "Topology", { env: e.env })

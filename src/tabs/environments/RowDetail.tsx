@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ownChartOf } from '../../environments/ownChart';
+import { ClusterNote } from '../../environments/ClusterNote';
 import { usePlatformConfig } from '../../platformConfig';
 import { RawValuesEditor } from '../../values/RawValuesEditor';
 import { makeStyles } from '@material-ui/core/styles';
@@ -136,6 +137,7 @@ function RowDetailBody({ row, ctx, source }: RowProps & { source?: ValuesSource 
 
   return (
     <div className={c.wrap}>
+      {!ctx.cloudBlock && def.tier === 'flight' && <ClusterNote cluster={def.cluster ?? row.where} />}
       {!ctx.cloudBlock && unfinished && row.state !== 'new' && <EnvLifecycle steps={lifecycle.steps} />}
       <Subtabs
         label={`${row.name} sections`}

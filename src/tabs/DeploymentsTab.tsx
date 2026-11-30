@@ -7,6 +7,7 @@ import { nicknameForImageTag, useReleaseContext } from '../useReleaseContext';
 import { useArgoActions } from '../useReleaseData';
 import { useTektonPipelineRuns } from '../tekton/useTektonPipelineRuns';
 import { RefreshButton } from '../RefreshButton';
+import { ClusterNote } from '../environments/ClusterNote';
 import { Count, EmptyNote, PageHeader, Section, SectionTitle, TabError, TabSkeleton, TierChip } from '../ui';
 import { PipelineFlow, buildSupplyChainStages } from '../PipelineFlow';
 import { Rail, deliveryTag, useSignalRailStyles } from '../SignalRail';
@@ -397,6 +398,7 @@ export function DeploymentsTab() {
           </>
         }
       />
+      {!env.cloud && <ClusterNote cluster={env.cluster} />}
 
       <ArgoCommandPanel env={env} argoActions={argoActions} currentImage={liveImage} incomingImage={incomingImage} />
 

@@ -57,6 +57,16 @@ function undeployedEnvironment(env: string, cluster: string): EnvironmentSummary
  * A declared environment with nothing live in it, given its Argo CD Application (<app>-<env>) when Argo CD has one.
  * The Application's instance is named after its cluster, which beats the cluster inferred for a placeholder.
  */
+/**
+ * The cluster a declared-but-undeployed environment is placed on when its own record names none (M-5): the cluster of a
+ * live LOWER environment of the same app (Ground is single-cluster per app). Never an upper environment's: an app whose
+ * only live environment is prod on eks-prod must not put its undeployed dev there. Empty when no lower one is live.
+ */
+export function lowerClusterFallback(live: Array<{ env: string; cluster: string }>, upperNames: string[]): string {
+  const upper = new Set(upperNames.map(n => n.toLowerCase()));
+  return live.find(e => !upper.has(e.env.toLowerCase()) && e.cluster)?.cluster ?? '';
+}
+
 export function attachArgoApplication(
   e: EnvironmentSummary,
   appName: string | undefined,
@@ -276,7 +286,7 @@ export function useReleaseContext(options: { argoPollMs?: number | null } = {}) 
     // A cloud environment (built from deploy runs) is a live environment too: declaring the same
     // name in cicd.yaml must not add a second, never-deployed card next to it.
     const liveNames = new Set([...rawEnvironments, ...cloud.environments].map(e => e.env.toLowerCase()));
-    const fallbackCluster = rawEnvironments[0]?.cluster ?? '';
+    const fallbackCluster = lowerClusterFallback(rawEnvironments, pipelineOrder.upper ?? []);
     const result: EnvironmentSummary[] = [];
     const withArgo = (e: EnvironmentSummary) => attachArgoApplication(e, appName, argoStatusRaw);
     (pipelineOrder.lower ?? []).forEach(name => {

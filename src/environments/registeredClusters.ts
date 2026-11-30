@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
 
 // The fleet's cluster registry, as Backstage's cluster-registry backend plugin returns it (backstage
@@ -22,12 +22,16 @@ export function useRegisteredClusters(enabled = true): RegistryState {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const [state, setState] = useState<RegistryState>({ status: 'loading' });
+  // Read once per mount: the APIs are held in a ref so a caller whose useApi hands back a new object each render (a test
+  // stub) cannot turn the read into a loop.
+  const apis = useRef({ discoveryApi, fetchApi });
+  apis.current = { discoveryApi, fetchApi };
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
     (async () => {
       try {
-        const res = await fetchApi.fetch(`${await discoveryApi.getBaseUrl('cluster-registry')}/clusters`);
+        const res = await apis.current.fetchApi.fetch(`${await apis.current.discoveryApi.getBaseUrl('cluster-registry')}/clusters`);
         if (!res.ok) throw new Error(String(res.status));
         const body = (await res.json()) as { clusters?: RegisteredCluster[] };
         if (live) setState({ status: 'ready', clusters: body.clusters ?? [] });
@@ -38,7 +42,7 @@ export function useRegisteredClusters(enabled = true): RegistryState {
     return () => {
       live = false;
     };
-  }, [enabled, discoveryApi, fetchApi]);
+  }, [enabled]);
   return state;
 }
 
@@ -67,4 +71,15 @@ export function flightClusterProblem(state: RegistryState, cluster: string): str
   const known = state.clusters.find(c => c.name === cluster);
   const why = known ? 'is registered but cannot host a Flight environment (it needs type upper and crossplaneReady)' : 'is not in the cluster registry';
   return `Cluster "${cluster}" ${why}.${usable.length ? ` Registered upper clusters: ${usable.join(', ')}.` : ''}`;
+}
+
+/**
+ * What a view says about an environment whose cluster the registry does not list (M-5): Tower reads a cluster only
+ * through its registry record, so its live state cannot be shown. Undefined when the cluster is registered, when the
+ * registry is not known yet or failed to read (never a guess), or when no cluster is named.
+ */
+export function unregisteredClusterNote(state: RegistryState, cluster: string | undefined): string | undefined {
+  if (state.status !== 'ready' || !cluster) return undefined;
+  if (state.clusters.some(c => c.name === cluster)) return undefined;
+  return `Cluster "${cluster}" is not registered in the fleet, so Tower cannot read its live state. Register it (apron fleet add) and it appears here.`;
 }

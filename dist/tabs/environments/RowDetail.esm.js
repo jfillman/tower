@@ -1,6 +1,7 @@
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { useState, useRef, useEffect } from 'react';
 import { ownChartOf } from '../../environments/ownChart.esm.js';
+import { ClusterNote } from '../../environments/ClusterNote.esm.js';
 import { usePlatformConfig } from '../../platformConfig.esm.js';
 import { RawValuesEditor } from '../../values/RawValuesEditor.esm.js';
 import { makeStyles } from '@material-ui/core/styles';
@@ -95,6 +96,7 @@ function RowDetailBody({ row, ctx, source }) {
     ] });
   }
   return /* @__PURE__ */ jsxs("div", { className: c.wrap, children: [
+    !ctx.cloudBlock && def.tier === "flight" && /* @__PURE__ */ jsx(ClusterNote, { cluster: def.cluster ?? row.where }),
     !ctx.cloudBlock && unfinished && row.state !== "new" && /* @__PURE__ */ jsx(EnvLifecycle, { steps: lifecycle.steps }),
     /* @__PURE__ */ jsx(
       Subtabs,
