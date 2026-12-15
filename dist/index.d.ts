@@ -107,6 +107,8 @@ declare const towerPlugin: _backstage_frontend_plugin_api.OverridableFrontendPlu
             optional: true;
         }> | _backstage_frontend_plugin_api.ExtensionDataRef<react.JSX.Element, "core.reactElement", {}> | _backstage_frontend_plugin_api.ExtensionDataRef<string, "core.title", {
             optional: true;
+        }> | _backstage_frontend_plugin_api.ExtensionDataRef<_backstage_frontend_plugin_api.TranslationRefTuple<undefined>, "core.titleTranslation", {
+            optional: true;
         }> | _backstage_frontend_plugin_api.ExtensionDataRef<_backstage_frontend_plugin_api.IconElement, "core.icon", {
             optional: true;
         }>;
@@ -114,6 +116,8 @@ declare const towerPlugin: _backstage_frontend_plugin_api.OverridableFrontendPlu
             pages: _backstage_frontend_plugin_api.ExtensionInput<_backstage_frontend_plugin_api.ConfigurableExtensionDataRef<react.JSX.Element, "core.reactElement", {}> | _backstage_frontend_plugin_api.ConfigurableExtensionDataRef<string, "core.routing.path", {}> | _backstage_frontend_plugin_api.ConfigurableExtensionDataRef<_backstage_frontend_plugin_api.RouteRef<_backstage_frontend_plugin_api.AnyRouteRefParams>, "core.routing.ref", {
                 optional: true;
             }> | _backstage_frontend_plugin_api.ConfigurableExtensionDataRef<string, "core.title", {
+                optional: true;
+            }> | _backstage_frontend_plugin_api.ConfigurableExtensionDataRef<_backstage_frontend_plugin_api.TranslationRefTuple<undefined>, "core.titleTranslation", {
                 optional: true;
             }> | _backstage_frontend_plugin_api.ConfigurableExtensionDataRef<_backstage_frontend_plugin_api.IconElement, "core.icon", {
                 optional: true;
@@ -137,7 +141,7 @@ declare const towerPlugin: _backstage_frontend_plugin_api.OverridableFrontendPlu
         name: undefined;
         params: {
             path: string;
-            title?: string;
+            title?: string | _backstage_frontend_plugin_api.TranslationRefTuple<undefined>;
             icon?: _backstage_frontend_plugin_api.IconElement;
             loader?: () => Promise<react.JSX.Element>;
             routeRef?: _backstage_frontend_plugin_api.RouteRef;
