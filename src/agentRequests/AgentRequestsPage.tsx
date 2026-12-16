@@ -1,18 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { makeStyles } from '@material-ui/core/styles';
 import type { Theme } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens, type HangarTokens } from '../brand/tokens';
-import { formatDateTime, relativeTime } from '../shared/format';
-import { Button, Callout, Card, EmptyNote, PageHeader, TextLink } from '../ui';
+import { formatDateTime, relativeTime, timeUntil } from '../shared/format';
+import { Button, Callout, Card, EmptyNote, Hint, PageHeader, TextLink } from '../ui';
+import { AfterAnswer, BeforeAnswer } from './AnswerStart';
 import { AnswerError, shortRef, useAgentRequests, type AgentRequest } from './useAgentRequests';
 import { useAgentRequestStatuses } from './useAgentRequestStatuses';
+import { useRequestOnce, useSignedInPerson } from './useFollowedRequest';
 
 // The Agent requests page (?view=agent-requests): each question an agent asked that you may answer, from your own
 // session or for one of your teams. Options become one button each; a question without options takes a written
 // answer. One answer per question: whoever answers first wins, and Clearance records who it was. A notification links
 // to its own question (&id=<id>): that one is scrolled to and outlined, or, when it is no longer open, the page says
 // what became of it.
+//
+// When the answer starts the agent's next run (`start`, I-121) the card says so before the answer, and stays after it,
+// off the list as the question then is, to follow the start (AnswerStart.tsx).
 
 const useStyles = makeStyles<Theme, { t: HangarTokens }>(() => ({
   root: { padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 960 },
@@ -35,9 +40,17 @@ const useStyles = makeStyles<Theme, { t: HangarTokens }>(() => ({
   linked: { outline: ({ t }) => `2px solid ${t.amber}`, outlineOffset: 2 },
 }));
 
-type Outcome = { ok: true; answer: string } | { ok: false; message: string; hint?: string };
+type Outcome = { ok: true; answer: string; answered: AgentRequest } | { ok: false; message: string; hint?: string };
 
-function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolean; onAnswer: (id: string, answer: string) => Promise<AgentRequest> }) {
+interface RequestCardProps {
+  r: AgentRequest;
+  linked?: boolean;
+  /** The signed-in person; undefined while it is being read. */
+  person: string | null | undefined;
+  onAnswer: (r: AgentRequest, answer: string) => Promise<AgentRequest>;
+}
+
+function RequestCard({ r, linked, person, onAnswer }: RequestCardProps) {
   const t = useHangarTokens();
   const c = useStyles({ t });
   const ref = useRef<HTMLDivElement>(null);
@@ -51,8 +64,8 @@ function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolea
   const send = async (answer: string) => {
     setBusy(true);
     try {
-      const done = await onAnswer(r.id, answer);
-      setOutcome({ ok: true, answer: done.answer ?? answer });
+      const done = await onAnswer(r, answer);
+      setOutcome({ ok: true, answer: done.answer ?? answer, answered: done });
     } catch (e) {
       const err = e as AnswerError;
       setOutcome({ ok: false, message: err.message, hint: err.hint });
@@ -61,6 +74,9 @@ function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolea
     }
   };
 
+  // Whose name the next run would carry is not known yet, so neither is whether the input must be read first.
+  const blocked = busy || (!!r.start && person === undefined);
+  const left = timeUntil(r.expires_at);
   const from = r.group ? `${shortRef(r.owner)} · team ${shortRef(r.group)}` : shortRef(r.owner);
   return (
     <Card
@@ -73,20 +89,24 @@ function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolea
         <span className={c.meta}>
           <span title={r.owner}>{from}</span>
           <span title={formatDateTime(r.created_at)}>asked {relativeTime(r.created_at)}</span>
-          <span title={formatDateTime(r.expires_at)}>expires {relativeTime(r.expires_at)}</span>
+          <span title={formatDateTime(r.expires_at)}>{left ? `expires ${left}` : `expired ${relativeTime(r.expires_at)}`}</span>
           <span title={`session ${r.session}`}>{r.task_id}</span>
         </span>
       }
     >
       <div className={c.body}>
       <p className={c.question}>{r.question}</p>
+      {r.start && !outcome?.ok && <BeforeAnswer request={r} start={r.start} person={person} />}
       {outcome?.ok ? (
-        <span className={c.done}>Answered: {outcome.answer}</span>
+        <>
+          <span className={c.done}>Answered: {outcome.answer}</span>
+          {outcome.answered.start && <AfterAnswer request={outcome.answered} />}
+        </>
       ) : (
         <div className={c.actions}>
           {r.options.length > 0 ? (
             r.options.map(o => (
-              <Button key={o} small disabled={busy} onClick={() => send(o)}>
+              <Button key={o} small disabled={blocked} onClick={() => send(o)}>
                 {o}
               </Button>
             ))
@@ -99,13 +119,14 @@ function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolea
                 maxLength={4000}
                 onChange={e => setText(e.target.value)}
               />
-              <Button small disabled={busy || !text.trim()} onClick={() => send(text.trim())}>
+              <Button small disabled={blocked || !text.trim()} onClick={() => send(text.trim())}>
                 Send answer
               </Button>
             </>
           )}
         </div>
       )}
+      {busy && r.start && <Hint>Sending your answer. This can take a few seconds while the next run starts.</Hint>}
       {outcome && !outcome.ok && (
         <Callout tone="bad" title="Not answered">
           {outcome.message}
@@ -117,21 +138,56 @@ function RequestCard({ r, linked, onAnswer }: { r: AgentRequest; linked?: boolea
   );
 }
 
+const CLOSED = 'That question was closed';
+
+/** The open questions and the kept ones, in the gateway's order (oldest first). */
+function withKept(open: AgentRequest[], kept: AgentRequest[]): AgentRequest[] {
+  const extra = kept.filter(k => !open.some(r => r.id === k.id));
+  if (extra.length === 0) return open;
+  return [...open, ...extra].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+}
+
 export function AgentRequestsPage({ onBack }: { onBack: () => void }) {
   const t = useHangarTokens();
   const c = useStyles({ t });
   const requests = useAgentRequests();
-  const items = requests.data ?? [];
+  const person = useSignedInPerson();
+  // Questions with a start that were answered here: the list drops them at once, their cards stay to follow the start.
+  const [kept, setKept] = useState<AgentRequest[]>([]);
+  const items = withKept(requests.data ?? [], kept);
+  const { answer } = requests;
+  const onAnswer = useCallback(
+    async (r: AgentRequest, text: string) => {
+      const drop = () => setKept(k => k.filter(x => x.id !== r.id));
+      // Before the call: the answer is saved seconds before it returns, and a poll in between would take the card away.
+      if (r.start) setKept(k => [...k.filter(x => x.id !== r.id), r]);
+      try {
+        const done = await answer(r.id, text);
+        if (!done.start) drop();
+        return done;
+      } catch (e) {
+        drop();
+        throw e;
+      }
+    },
+    [answer],
+  );
   const [searchParams] = useSearchParams();
   const linkedId = searchParams.get('id') ?? undefined;
   const gone = !!linkedId && !!requests.data && !items.some(r => r.id === linkedId);
   const status = useAgentRequestStatuses(gone && linkedId ? [linkedId] : []).data?.[linkedId ?? ''];
+  const read = useRequestOnce(gone ? linkedId : undefined);
+  const started = read?.start && read.status !== 'pending' ? read : undefined;
   let goneTitle = 'That question is no longer open';
   if (status?.status === 'answered') {
     goneTitle = `That question was answered${status.answered_by ? ` by ${shortRef(status.answered_by)}` : ''}${status.answered_at ? ` ${relativeTime(status.answered_at)}` : ''}`;
   } else if (status?.status === 'expired') {
     goneTitle = `That question expired ${relativeTime(status.expires_at)}`;
-  }
+  } else if (status?.status === 'closed') goneTitle = CLOSED;
+  if (started?.status === 'answered') {
+    goneTitle = `That question was answered${started.answered_by ? ` by ${shortRef(started.answered_by)}` : ''}${started.answered_at ? ` ${relativeTime(started.answered_at)}` : ''}`;
+  } else if (started?.status === 'expired') goneTitle = `That question expired ${relativeTime(started.expires_at)}`;
+  else if (started) goneTitle = CLOSED;
   return (
     <div className={c.root}>
       <TextLink onClick={onBack}>← All services</TextLink>
@@ -145,10 +201,18 @@ export function AgentRequestsPage({ onBack }: { onBack: () => void }) {
         </Callout>
       )}
       {requests.loading && !requests.data && !requests.error && <EmptyNote>Loading…</EmptyNote>}
-      {gone && <Callout tone="neutral" title={goneTitle}>The agent has moved on; nothing is waiting on an answer to it.</Callout>}
+      {gone && read !== undefined && !started && (
+        <Callout tone="neutral" title={goneTitle}>The agent has moved on; nothing is waiting on an answer to it.</Callout>
+      )}
+      {started && (
+        <>
+          <Callout tone="neutral" title={goneTitle}>{started.question}</Callout>
+          <AfterAnswer key={started.id} request={started} />
+        </>
+      )}
       {requests.data && items.length === 0 && <EmptyNote>No agent is waiting on you.</EmptyNote>}
       {items.map(r => (
-        <RequestCard key={r.id} r={r} linked={r.id === linkedId} onAnswer={requests.answer} />
+        <RequestCard key={r.id} r={r} linked={r.id === linkedId} person={person} onAnswer={onAnswer} />
       ))}
     </div>
   );

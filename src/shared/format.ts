@@ -22,6 +22,21 @@ export function relativeTime(when?: string | Date): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+/**
+ * How long until a moment still to come: "in 40 minutes", "in 5 hours", "in 3 days" (days, to the nearest, from 48 hours
+ * on). Undefined once it has passed: say that with relativeTime, which knows only the past.
+ */
+export function timeUntil(when: string | Date, now: number = Date.now()): string | undefined {
+  const ms = new Date(when).getTime() - now;
+  if (Number.isNaN(ms) || ms <= 0) return undefined;
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return 'in less than a minute';
+  if (mins < 60) return `in ${mins} minute${mins === 1 ? '' : 's'}`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 48) return `in ${hours} hour${hours === 1 ? '' : 's'}`;
+  return `in ${Math.round(ms / 86_400_000)} days`;
+}
+
 export function formatDateTime(iso?: string): string {
   if (!iso) return '—';
   const d = new Date(iso);

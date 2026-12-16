@@ -5,7 +5,7 @@ import { usePolled, type Polled } from '../fleet/usePolled';
 import { POLL_MS } from './useAgentRequests';
 
 // What became of the questions For you holds notifications for: the backstage backend's GET /requests/status
-// (agentRequests.ts there), which tells pending, answered (and by whom, when the answer went through Tower), expired and
+// (agentRequests.ts there), which tells pending, answered (and by whom, when it is known), expired, closed and
 // never seen apart. Clearance itself lists pending questions only. A backend without the route answers 404; then
 // For you falls back to the pending list alone.
 
@@ -13,6 +13,8 @@ export type RequestStatus =
   | { status: 'pending' }
   | { status: 'answered'; answered_by: string | null; answered_at: string | null }
   | { status: 'expired'; expires_at: string }
+  /** The run that asked was ended or frozen by a person before anyone answered. */
+  | { status: 'closed' }
   | { status: 'unknown' };
 
 const REQUEST_ID = /^h-[0-9a-f]{12}$/;

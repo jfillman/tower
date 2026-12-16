@@ -13,8 +13,8 @@ question, a break-glass request to decide, a review that is due, a release appro
 - **Open →** follows the notification's link inside Tower; **Open ↗** opens an outside link in a new tab. Either
   marks it read.
 - **An agent's question that is no longer open** says what became of it instead of linking to it: **answered by
-  riley · 2h ago** (who, when the answer went through Tower; just **answered** when it was answered elsewhere),
-  **expired**, or **no longer open** when Tower can't tell. It has no Open link and counts as read. A notification
+  riley · 2h ago** (just **answered** when Tower can't tell by whom), **expired**, **closed, its run was ended** (a
+  person ended or froze the run that asked), or **no longer open** when Tower can't tell. It has no Open link and counts as read. A notification
   sent before questions were linked one by one has no question id; it shows as **no longer open** once it is older
   than any question can live (24 hours, the longest session).
 
