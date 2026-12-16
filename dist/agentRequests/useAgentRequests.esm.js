@@ -2,6 +2,7 @@ import { createElement, createContext, useCallback, useContext } from 'react';
 import { useApi, discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { usePolled } from '../fleet/usePolled.esm.js';
 
+const isFinalStart = (s) => s?.state === "started" || s?.state === "not_started";
 const POLL_MS = 3e4;
 class AnswerError extends Error {
   constructor(message, status, rule, hint) {
@@ -39,7 +40,17 @@ function usePolledAgentRequests() {
     },
     [discoveryApi, fetchApi]
   );
-  return { ...polled, answer };
+  const read = useCallback(
+    async (id) => {
+      const base = await discoveryApi.getBaseUrl("agent-requests");
+      const res = await fetchApi.fetch(`${base}/requests/${encodeURIComponent(id)}`);
+      const body = await res.json().catch(() => void 0);
+      if (!res.ok || !body) throw new AnswerError(body?.error ?? `reading the question failed with ${res.status}`, res.status, body?.rule, body?.hint);
+      return body;
+    },
+    [discoveryApi, fetchApi]
+  );
+  return { ...polled, answer, read };
 }
 const Ctx = createContext(void 0);
 function AgentRequestsProvider({ children }) {
@@ -52,5 +63,5 @@ function useAgentRequests() {
 }
 const shortRef = (ref) => ref ? ref.replace(/^(user|group):([^/]+\/)?/, "") : "";
 
-export { AgentRequestsProvider, AnswerError, POLL_MS, shortRef, useAgentRequests };
+export { AgentRequestsProvider, AnswerError, POLL_MS, isFinalStart, shortRef, useAgentRequests };
 //# sourceMappingURL=useAgentRequests.esm.js.map
