@@ -52,7 +52,7 @@ Images, SLOs, Notifications, Configure (Environments, Shared values, Pipeline). 
 
 ### Prerequisites
 
-- Backstage 1.17+, using the **new frontend system** (`@backstage/frontend-defaults`'s
+- Backstage 1.58+, using the **new frontend system** (`@backstage/frontend-defaults`'s
   `createApp({ features: [...] })` — Tower's own `index.ts` exports a `createFrontendPlugin`
   instance, not a legacy `<Route>`/plugin-router pair)
 - Access to a Kubernetes cluster running:

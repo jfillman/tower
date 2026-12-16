@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Backstage 1.17+
+- Backstage 1.58+
 - Access to a Kubernetes cluster running:
   - ArgoCD (for sync/promotion controls)
   - Tekton Pipelines (for CI/CD visibility)
