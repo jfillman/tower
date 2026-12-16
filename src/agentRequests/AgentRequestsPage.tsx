@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { makeStyles } from '@material-ui/core/styles';
 import type { Theme } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens, type HangarTokens } from '../brand/tokens';
-import { formatDateTime, relativeTime } from '../shared/format';
+import { formatDateTime, relativeTime, timeUntil } from '../shared/format';
 import { Button, Callout, Card, EmptyNote, Hint, PageHeader, TextLink } from '../ui';
 import { AfterAnswer, BeforeAnswer } from './AnswerStart';
 import { AnswerError, shortRef, useAgentRequests, type AgentRequest } from './useAgentRequests';
@@ -76,6 +76,7 @@ function RequestCard({ r, linked, person, onAnswer }: RequestCardProps) {
 
   // Whose name the next run would carry is not known yet, so neither is whether the input must be read first.
   const blocked = busy || (!!r.start && person === undefined);
+  const left = timeUntil(r.expires_at);
   const from = r.group ? `${shortRef(r.owner)} · team ${shortRef(r.group)}` : shortRef(r.owner);
   return (
     <Card
@@ -88,7 +89,7 @@ function RequestCard({ r, linked, person, onAnswer }: RequestCardProps) {
         <span className={c.meta}>
           <span title={r.owner}>{from}</span>
           <span title={formatDateTime(r.created_at)}>asked {relativeTime(r.created_at)}</span>
-          <span title={formatDateTime(r.expires_at)}>expires {relativeTime(r.expires_at)}</span>
+          <span title={formatDateTime(r.expires_at)}>{left ? `expires ${left}` : `expired ${relativeTime(r.expires_at)}`}</span>
           <span title={`session ${r.session}`}>{r.task_id}</span>
         </span>
       }

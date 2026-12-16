@@ -120,3 +120,13 @@ it('shortens refs', () => {
   expect(shortRef('group:default/team-platform')).toBe('team-platform');
   expect(shortRef(null)).toBe('');
 });
+
+it('says how long a question stays open, and that one has expired', async () => {
+  listResponse = { status: 200, body: { items: [
+    req({ expires_at: new Date(Date.now() + 72 * 3600_000).toISOString() }),
+    req({ id: 'h-00000000000a', expires_at: new Date(Date.now() - 120_000).toISOString() }),
+  ] } };
+  await renderIt();
+  expect(screen.getByText('expires in 3 days')).toBeTruthy();
+  expect(screen.getByText('expired 2m ago')).toBeTruthy();
+});
