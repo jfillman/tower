@@ -21,7 +21,7 @@ Hangar is an internal developer platform: a Crossplane control plane, Argo CD/Gi
 ## Build, test, lint
 
 Yarn 4 (`packageManager` in `package.json`; run `corepack enable`). The commands CI runs in `.github/workflows/ci.yml`
-(Node 20, every push and pull request to main), in this order:
+(Node 24, every push and pull request to main), in this order:
 
 - `yarn install --immutable`, `yarn tsc`, `yarn lint`, `yarn ratchet`, `yarn test --ci`, `yarn build`.
 
