@@ -45,11 +45,3 @@ jobs:
 
       - name: Build
         run: yarn build
-
-      # TEMPORARY, removed before this pull request is merged: dist/ for the release commit, built by CI's Node 24.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist
-          include-hidden-files: true
-          if-no-files-found: error
