@@ -68,8 +68,9 @@ account) and `CLEARANCE_DELEGATES` (apron `55-autopilot/clearance`). The backend
 per catalog user, and notifies each person once per question (table `agent_request_notified`). Each notification is
 scoped `agent-request:<id>` and links to `?view=agent-requests&id=<id>`. Clearance lists pending questions only, so
 the backend remembers each question it saw (table `agent_request_seen`: its expiry, and who answered when the answer
-went through Tower) and answers `GET /api/agent-requests/requests/status?ids=` with pending, answered, expired or
-unknown for For you.
+went through Tower) and answers `GET /api/agent-requests/requests/status?ids=` with pending, answered, expired, closed or
+unknown for For you. For a question that is neither open nor answered through Tower it asks the gateway, and guesses from
+the expiry when the gateway can't say.
 
 To follow the run an answer starts, the page reads `GET /api/agent-requests/requests/<id>`, which asks the Autopilot
 gateway for that question as the signed-in person. With a backend or gateway that does not have the route, the card keeps

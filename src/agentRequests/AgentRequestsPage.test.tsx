@@ -130,3 +130,9 @@ it('says how long a question stays open, and that one has expired', async () => 
   expect(screen.getByText('expires in 3 days')).toBeTruthy();
   expect(screen.getByText('expired 2m ago')).toBeTruthy();
 });
+
+it('says a linked question was closed', async () => {
+  statusResponse = { status: 200, body: { items: { 'h-0123456789ab': { status: 'closed' } } } };
+  await renderIt('/tower?view=agent-requests&id=h-0123456789ab');
+  expect(screen.getByText('That question was closed')).toBeTruthy();
+});

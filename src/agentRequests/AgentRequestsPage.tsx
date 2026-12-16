@@ -138,6 +138,8 @@ function RequestCard({ r, linked, person, onAnswer }: RequestCardProps) {
   );
 }
 
+const CLOSED = 'That question was closed';
+
 /** The open questions and the kept ones, in the gateway's order (oldest first). */
 function withKept(open: AgentRequest[], kept: AgentRequest[]): AgentRequest[] {
   const extra = kept.filter(k => !open.some(r => r.id === k.id));
@@ -181,11 +183,11 @@ export function AgentRequestsPage({ onBack }: { onBack: () => void }) {
     goneTitle = `That question was answered${status.answered_by ? ` by ${shortRef(status.answered_by)}` : ''}${status.answered_at ? ` ${relativeTime(status.answered_at)}` : ''}`;
   } else if (status?.status === 'expired') {
     goneTitle = `That question expired ${relativeTime(status.expires_at)}`;
-  }
+  } else if (status?.status === 'closed') goneTitle = CLOSED;
   if (started?.status === 'answered') {
     goneTitle = `That question was answered${started.answered_by ? ` by ${shortRef(started.answered_by)}` : ''}${started.answered_at ? ` ${relativeTime(started.answered_at)}` : ''}`;
   } else if (started?.status === 'expired') goneTitle = `That question expired ${relativeTime(started.expires_at)}`;
-  else if (started) goneTitle = 'That question was closed';
+  else if (started) goneTitle = CLOSED;
   return (
     <div className={c.root}>
       <TextLink onClick={onBack}>← All services</TextLink>

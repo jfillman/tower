@@ -58,6 +58,7 @@ export function resolutionOf(
     return { label: `answered${by}${at}`, title: s.answered_at ? formatDateTime(s.answered_at) : undefined };
   }
   if (s?.status === 'expired') return { label: 'expired', title: formatDateTime(s.expires_at) };
+  if (s?.status === 'closed') return { label: 'closed, its run was ended' };
   if (s?.status === 'pending') return undefined;
   if (pending && !pending.some(r => r.id === id)) return { label: 'no longer open' };
   return undefined;

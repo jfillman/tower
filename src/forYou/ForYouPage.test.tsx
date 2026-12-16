@@ -181,3 +181,9 @@ it('reads a question id from the scope or the link', () => {
   expect(requestIdOf({ payload: { title: 't', link: '/tower?view=agent-requests' } } as any)).toBeUndefined();
   expect(requestIdOf({ payload: { title: 't', link: '/tower?id=nope' } } as any)).toBeUndefined();
 });
+
+it('says a question was closed with its run, and a status it does not know is no longer open', () => {
+  const n = { id: 'x', user: 'u', created: new Date(), payload: { title: 't', topic: 'agent-requests', link: '/tower?view=agent-requests&id=h-00000000000a' } } as any;
+  expect(resolutionOf(n, [], { 'h-00000000000a': { status: 'closed' } }, Date.now())).toEqual({ label: 'closed, its run was ended' });
+  expect(resolutionOf(n, [], { 'h-00000000000a': { status: 'later' } as any }, Date.now())).toEqual({ label: 'no longer open' });
+});
