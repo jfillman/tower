@@ -136,4 +136,44 @@ describe('liveRunsSource', () => {
     expect(stream).toHaveBeenCalledTimes(2);
     expect(seen.at(-1)).toMatchObject({ loading: false, pipelineRuns: [pr('p2')] });
   });
+
+  it('restart() on a source that fell back to polling polls at once, without trying the stream again', async () => {
+    jest.useFakeTimers();
+    const stream = jest.fn(async () => {
+      throw new Error('503');
+    });
+    const poll = jest.fn(async () => ({ pipelineRuns: [], taskRuns: [] }));
+    const source = liveRunsSource(apis(), 'app-a', { stream, poll });
+    source.subscribe(() => {});
+    await jest.advanceTimersByTimeAsync(0);
+    expect(poll).toHaveBeenCalledTimes(1);
+    source.restart();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(poll).toHaveBeenCalledTimes(2);
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes a pending batch before falling back to polling, so a newer poll result is not overwritten', async () => {
+    jest.useFakeTimers();
+    const { opened, stream } = openStreams();
+    const poll = jest.fn(async () => ({ pipelineRuns: [pr('from-poll')], taskRuns: [] }));
+    const seen: LiveRunsSnapshot[] = [];
+    liveRunsSource(apis(), 'app-a', { stream, poll }).subscribe(s => seen.push(s));
+    for (let i = 0; i < 3; i += 1) {
+      await jest.advanceTimersByTimeAsync(0);
+      opened[i].handlers.onSnapshot({ pipelineRuns: [], taskRuns: [] });
+      if (i < 2) {
+        opened[i].end();
+        await jest.advanceTimersByTimeAsync(2000);
+      }
+    }
+    // The third short stream leaves a change waiting for its batch, then ends: the source falls back to polling.
+    opened[2].handlers.onChange({ type: 'upsert', kind: 'PipelineRun', name: 'from-stream', object: pr('from-stream') });
+    opened[2].end();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(poll).toHaveBeenCalledTimes(1);
+    expect(seen.some(s => s.pipelineRuns.some(r => r.metadata.name === 'from-stream'))).toBe(true);
+    await jest.advanceTimersByTimeAsync(300);
+    expect(seen.at(-1)?.pipelineRuns).toEqual([pr('from-poll')]);
+  });
 });

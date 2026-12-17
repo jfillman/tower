@@ -85,7 +85,7 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
     emit({ loading: false, loaded: true, pipelineRuns, taskRuns });
   }
 
-  function open() {
+  function open(mode: 'stream' | 'poll' = 'stream') {
     const gen = { abort: new AbortController(), polling: false } as NonNullable<typeof generation>;
     generation = gen;
     const live = () => generation === gen;
@@ -142,6 +142,13 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
         // Not opened (an older backend, a full replica, an error): poll, as before. Opened and then broken: reopen.
       }
       if (!live()) return;
+      // Changes still waiting for their batch are published now, so a poll that answers sooner is never
+      // overwritten by the older stream state when the batch timer fires.
+      if (gen.flushTimer) {
+        clearTimeout(gen.flushTimer);
+        gen.flushTimer = undefined;
+        publish([...pipelineRuns.values()], [...taskRuns.values()]);
+      }
       if (openedAt === undefined) {
         poll();
         return;
@@ -151,7 +158,8 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
       else gen.timer = setTimeout(stream, STREAM_RECONNECT_MS);
     }
 
-    stream();
+    if (mode === 'poll') poll();
+    else stream();
   }
 
   function close() {
@@ -178,9 +186,11 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
     },
     restart() {
       if (!generation) return;
+      // A source that has fallen back to polling polls at once; a streaming one reopens its stream.
+      const mode = generation.polling ? 'poll' : 'stream';
       close();
       emit({ ...current, loading: current.pipelineRuns.length === 0, error: undefined });
-      open();
+      open(mode);
     },
   };
 }
