@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
-import { fetchLiveRuns, streamLiveRuns } from './liveRuns';
+import { liveRunsSource, type LiveRunsSnapshot, type LiveRunsSource } from './liveRunsSource';
 import { NO_CONTROL_PLANE, usePlatformConfig } from '../platformConfig';
 import { chainIdToSlug } from './chainSlug';
 import { runOriginOf, traceIdOfTraceparent } from './lineage';
@@ -12,16 +12,6 @@ import type { PipelineRunSummary, PipelineTaskDef, RunPhase, TaskRunSummary } fr
 // (tower.controlPlaneCluster, platformConfig.ts), never a literal here.
 // Archived runs live in the same namespace on the same cluster as their live
 // counterparts.
-const POLL_MS = 6000;
-// The stream's changes come one object at a time, and a run moving emits several at once: they are applied to the
-// list once per this long.
-const STREAM_FLUSH_MS = 250;
-// A stream that ended (the server closed it, a lagging viewer, a replica restart) is reopened after this long, for a
-// fresh snapshot; one that keeps ending within STREAM_SHORT_MS of opening, STREAM_MAX_SHORT times running, gives way
-// to polling for the rest of the view.
-const STREAM_RECONNECT_MS = 2000;
-const STREAM_SHORT_MS = 30_000;
-const STREAM_MAX_SHORT = 3;
 
 // Read from glidepath-api (P6b, 2026-10-30: tekton/liveRuns.ts), which lists the app's whole -cicd namespace: a
 // label selector would miss runs, since PipelineRuns carry hangar.io/app inconsistently (an app's own CI carries it,
@@ -479,10 +469,14 @@ export interface UseTektonPipelineRunsResult {
 // runs it keeps in memory via Pipelines-as-Code's own `max-keep-runs`
 // annotation (5, confirmed live) - it prunes old PipelineRuns itself, so
 // there's never an unbounded list to page through here.
+// Since 2026-12-17 every caller for the same app shares one stream (liveRunsSource.ts): the page shell, the release
+// context and the tabs used to open one each, and three open streams to one host starved the browser's connections.
+// Each caller still builds its own summaries from the shared raw lists, so linkFlowSlugsByChainId's in-place edits in
+// one caller never reach another.
 // refreshNonce: bump it (from a caller's own useState, same convention as
 // every other manually-refreshable hook in Tower) to force an immediate
 // re-read (a fresh stream, so a fresh snapshot; or a poll right away) -
-// wired to the CI/CD tab's own Refresh control.
+// wired to the CI/CD tab's own Refresh control. With the stream shared, the re-read serves every caller of the app.
 export function useTektonPipelineRuns(
   appName: string | undefined,
   refreshNonce = 0,
@@ -490,119 +484,55 @@ export function useTektonPipelineRuns(
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const cluster = usePlatformConfig().controlPlaneCluster;
-  const [state, setState] = useState<UseTektonPipelineRunsResult>({ loading: Boolean(appName), runs: [] });
+  const [snapshot, setSnapshot] = useState<LiveRunsSnapshot | undefined>(undefined);
+  const sourceRef = useRef<LiveRunsSource | undefined>(undefined);
+  const seenNonce = useRef(refreshNonce);
 
   useEffect(() => {
-    if (!appName) {
-      setState({ loading: false, runs: [] });
+    if (!appName || !cluster) {
+      setSnapshot(undefined);
       return undefined;
     }
-    if (!cluster) {
-      setState({ loading: false, runs: [], error: NO_CONTROL_PLANE });
-      return undefined;
-    }
-    const app: string = appName;
-    const tektonCluster: string = cluster;
-    const apis = { discoveryApi, fetchApi };
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let flushTimer: ReturnType<typeof setTimeout> | undefined;
-    const abort = new AbortController();
-
-    function publish(pipelineRuns: RawPipelineRun[], taskRuns: RawTaskRun[]) {
-      const taskRunsByName = new Map(taskRuns.map(tr => [tr.metadata.name, tr]));
-      // 2026-09-16: this hook used to filter to only hangar.io/flow
-      // ci/pr-build, on the theory that this namespace also carries other,
-      // unrelated Tekton flows (e.g. release-outcome-notify's tracing/
-      // CDEvents pipeline, confirmed live on app-checkout-api-cicd). That
-      // filter also silently dropped every real release-guardrail
-      // PipelineRun (sast/image-scan/provenance/sbom) - they genuinely run
-      // in this exact namespace and carry no flow label at all, so they
-      // were invisible even though they're real CI/CD work. Per explicit
-      // direction: anything executing in this namespace should be visible
-      // and filterable here, not fetch-time-excluded - toPipelineRunSummary
-      // now derives a 'guardrail' flow for the four known guardrail
-      // Pipelines, and PipelineRunList's "All flows" chip is what shows
-      // everything else (including genuinely unrelated flows like the
-      // tracing pipeline) rather than this hook guessing what to hide.
-      const runs = pipelineRuns
-        .map(pr => toPipelineRunSummary(pr, tektonCluster, taskRunsByName))
-        .sort((a, b) => new Date(b.startTime ?? 0).getTime() - new Date(a.startTime ?? 0).getTime());
-      linkFlowSlugsByChainId(runs);
-      setState({ loading: false, runs });
-    }
-
-    // Polling: the app's -cicd namespace now, from glidepath-api (tekton/liveRuns.ts), every POLL_MS. What this hook
-    // did until 2026-10-31, and what it falls back to when the stream can't be opened.
-    async function poll() {
-      try {
-        const live = await fetchLiveRuns(apis, app);
-        if (cancelled) return;
-        publish(live.pipelineRuns, live.taskRuns);
-      } catch (e) {
-        if (!cancelled) setState(prev => ({ loading: false, runs: prev.runs, error: String(e) }));
-      }
-      if (!cancelled) timer = setTimeout(poll, POLL_MS);
-    }
-
-    // Pushed (2026-10-31): glidepath-api's live stream, a snapshot and then each change. One connection instead of a
-    // read every 6 s.
-    const pipelineRuns = new Map<string, RawPipelineRun>();
-    const taskRuns = new Map<string, RawTaskRun>();
-    let shortLived = 0;
-    function flushSoon() {
-      if (flushTimer) return;
-      flushTimer = setTimeout(() => {
-        flushTimer = undefined;
-        if (!cancelled) publish([...pipelineRuns.values()], [...taskRuns.values()]);
-      }, STREAM_FLUSH_MS);
-    }
-    async function stream() {
-      let openedAt: number | undefined;
-      try {
-        await streamLiveRuns(
-          apis,
-          app,
-          {
-            onSnapshot: snap => {
-              openedAt = Date.now();
-              pipelineRuns.clear();
-              taskRuns.clear();
-              for (const pr of snap.pipelineRuns) pipelineRuns.set(pr.metadata.name, pr);
-              for (const tr of snap.taskRuns) taskRuns.set(tr.metadata.name, tr);
-              publish(snap.pipelineRuns, snap.taskRuns);
-            },
-            onChange: c => {
-              const map: Map<string, any> = c.kind === 'TaskRun' ? taskRuns : pipelineRuns;
-              if (c.type === 'delete') map.delete(c.name);
-              else if (c.object) map.set(c.name, c.object);
-              flushSoon();
-            },
-          },
-          abort.signal,
-        );
-      } catch {
-        // Not opened (an older backend, a full replica, an error): poll, as before. Opened and then broken: reopen.
-      }
-      if (cancelled) return;
-      if (openedAt === undefined) {
-        poll();
-        return;
-      }
-      shortLived = Date.now() - openedAt < STREAM_SHORT_MS ? shortLived + 1 : 0;
-      if (shortLived >= STREAM_MAX_SHORT) poll();
-      else timer = setTimeout(stream, STREAM_RECONNECT_MS);
-    }
-
-    setState(prev => ({ loading: prev.runs.length === 0, runs: prev.runs }));
-    stream();
+    const source = liveRunsSource({ discoveryApi, fetchApi }, appName);
+    sourceRef.current = source;
+    const unsubscribe = source.subscribe(setSnapshot);
+    setSnapshot(source.snapshot());
     return () => {
-      cancelled = true;
-      abort.abort();
-      if (timer) clearTimeout(timer);
-      if (flushTimer) clearTimeout(flushTimer);
+      if (sourceRef.current === source) sourceRef.current = undefined;
+      unsubscribe();
     };
-  }, [appName, cluster, discoveryApi, fetchApi, refreshNonce]);
+  }, [appName, cluster, discoveryApi, fetchApi]);
 
-  return state;
+  useEffect(() => {
+    if (refreshNonce === seenNonce.current) return;
+    seenNonce.current = refreshNonce;
+    sourceRef.current?.restart();
+  }, [refreshNonce]);
+
+  return useMemo<UseTektonPipelineRunsResult>(() => {
+    if (!appName) return { loading: false, runs: [] };
+    if (!cluster) return { loading: false, runs: [], error: NO_CONTROL_PLANE };
+    if (!snapshot) return { loading: true, runs: [] };
+    const tektonCluster: string = cluster;
+    const taskRunsByName = new Map(snapshot.taskRuns.map(tr => [tr.metadata.name, tr]));
+    // 2026-09-16: this hook used to filter to only hangar.io/flow
+    // ci/pr-build, on the theory that this namespace also carries other,
+    // unrelated Tekton flows (e.g. release-outcome-notify's tracing/
+    // CDEvents pipeline, confirmed live on app-checkout-api-cicd). That
+    // filter also silently dropped every real release-guardrail
+    // PipelineRun (sast/image-scan/provenance/sbom) - they genuinely run
+    // in this exact namespace and carry no flow label at all, so they
+    // were invisible even though they're real CI/CD work. Per explicit
+    // direction: anything executing in this namespace should be visible
+    // and filterable here, not fetch-time-excluded - toPipelineRunSummary
+    // now derives a 'guardrail' flow for the four known guardrail
+    // Pipelines, and PipelineRunList's "All flows" chip is what shows
+    // everything else (including genuinely unrelated flows like the
+    // tracing pipeline) rather than this hook guessing what to hide.
+    const runs = snapshot.pipelineRuns
+      .map(pr => toPipelineRunSummary(pr, tektonCluster, taskRunsByName))
+      .sort((a, b) => new Date(b.startTime ?? 0).getTime() - new Date(a.startTime ?? 0).getTime());
+    linkFlowSlugsByChainId(runs);
+    return { loading: snapshot.loading, runs, ...(snapshot.error ? { error: snapshot.error } : {}) };
+  }, [appName, cluster, snapshot]);
 }
