@@ -45,3 +45,11 @@ jobs:
 
       - name: Build
         run: yarn build
+
+      - name: Committed dist/ matches the build
+        # Consumers install dist/ from the tag as committed (RELEASING.md), so a commit whose dist/ differs from its own
+        # build would ship code no test ran against.
+        run: |
+          git diff --exit-code --stat -- dist/
+          untracked="$(git ls-files --others --exclude-standard -- dist/)"
+          if [ -n "$untracked" ]; then echo "dist/ files the build made but the commit lacks:"; echo "$untracked"; exit 1; fi
