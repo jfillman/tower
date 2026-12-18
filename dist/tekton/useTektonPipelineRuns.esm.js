@@ -1,15 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useApi, discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
-import { streamLiveRuns, fetchLiveRuns } from './liveRuns.esm.js';
+import { liveRunsSource } from './liveRunsSource.esm.js';
 import { usePlatformConfig, NO_CONTROL_PLANE } from '../platformConfig.esm.js';
 import { chainIdToSlug } from './chainSlug.esm.js';
 import { traceIdOfTraceparent, runOriginOf } from './lineage.esm.js';
 
-const POLL_MS = 6e3;
-const STREAM_FLUSH_MS = 250;
-const STREAM_RECONNECT_MS = 2e3;
-const STREAM_SHORT_MS = 3e4;
-const STREAM_MAX_SHORT = 3;
 function paramValueToString(value) {
   if (typeof value === "string") return value;
   if (value === void 0 || value === null) return "";
@@ -217,94 +212,38 @@ function useTektonPipelineRuns(appName, refreshNonce = 0) {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
   const cluster = usePlatformConfig().controlPlaneCluster;
-  const [state, setState] = useState({ loading: Boolean(appName), runs: [] });
+  const [snapshot, setSnapshot] = useState(void 0);
+  const sourceRef = useRef(void 0);
+  const seenNonce = useRef(refreshNonce);
   useEffect(() => {
-    if (!appName) {
-      setState({ loading: false, runs: [] });
+    if (!appName || !cluster) {
+      setSnapshot(void 0);
       return void 0;
     }
-    if (!cluster) {
-      setState({ loading: false, runs: [], error: NO_CONTROL_PLANE });
-      return void 0;
-    }
-    const app = appName;
-    const tektonCluster = cluster;
-    const apis = { discoveryApi, fetchApi };
-    let cancelled = false;
-    let timer;
-    let flushTimer;
-    const abort = new AbortController();
-    function publish(pipelineRuns2, taskRuns2) {
-      const taskRunsByName = new Map(taskRuns2.map((tr) => [tr.metadata.name, tr]));
-      const runs = pipelineRuns2.map((pr) => toPipelineRunSummary(pr, tektonCluster, taskRunsByName)).sort((a, b) => new Date(b.startTime ?? 0).getTime() - new Date(a.startTime ?? 0).getTime());
-      linkFlowSlugsByChainId(runs);
-      setState({ loading: false, runs });
-    }
-    async function poll() {
-      try {
-        const live = await fetchLiveRuns(apis, app);
-        if (cancelled) return;
-        publish(live.pipelineRuns, live.taskRuns);
-      } catch (e) {
-        if (!cancelled) setState((prev) => ({ loading: false, runs: prev.runs, error: String(e) }));
-      }
-      if (!cancelled) timer = setTimeout(poll, POLL_MS);
-    }
-    const pipelineRuns = /* @__PURE__ */ new Map();
-    const taskRuns = /* @__PURE__ */ new Map();
-    let shortLived = 0;
-    function flushSoon() {
-      if (flushTimer) return;
-      flushTimer = setTimeout(() => {
-        flushTimer = void 0;
-        if (!cancelled) publish([...pipelineRuns.values()], [...taskRuns.values()]);
-      }, STREAM_FLUSH_MS);
-    }
-    async function stream() {
-      let openedAt;
-      try {
-        await streamLiveRuns(
-          apis,
-          app,
-          {
-            onSnapshot: (snap) => {
-              openedAt = Date.now();
-              pipelineRuns.clear();
-              taskRuns.clear();
-              for (const pr of snap.pipelineRuns) pipelineRuns.set(pr.metadata.name, pr);
-              for (const tr of snap.taskRuns) taskRuns.set(tr.metadata.name, tr);
-              publish(snap.pipelineRuns, snap.taskRuns);
-            },
-            onChange: (c) => {
-              const map = c.kind === "TaskRun" ? taskRuns : pipelineRuns;
-              if (c.type === "delete") map.delete(c.name);
-              else if (c.object) map.set(c.name, c.object);
-              flushSoon();
-            }
-          },
-          abort.signal
-        );
-      } catch {
-      }
-      if (cancelled) return;
-      if (openedAt === void 0) {
-        poll();
-        return;
-      }
-      shortLived = Date.now() - openedAt < STREAM_SHORT_MS ? shortLived + 1 : 0;
-      if (shortLived >= STREAM_MAX_SHORT) poll();
-      else timer = setTimeout(stream, STREAM_RECONNECT_MS);
-    }
-    setState((prev) => ({ loading: prev.runs.length === 0, runs: prev.runs }));
-    stream();
+    const source = liveRunsSource({ discoveryApi, fetchApi }, appName);
+    sourceRef.current = source;
+    const unsubscribe = source.subscribe(setSnapshot);
+    setSnapshot(source.snapshot());
     return () => {
-      cancelled = true;
-      abort.abort();
-      if (timer) clearTimeout(timer);
-      if (flushTimer) clearTimeout(flushTimer);
+      if (sourceRef.current === source) sourceRef.current = void 0;
+      unsubscribe();
     };
-  }, [appName, cluster, discoveryApi, fetchApi, refreshNonce]);
-  return state;
+  }, [appName, cluster, discoveryApi, fetchApi]);
+  useEffect(() => {
+    if (refreshNonce === seenNonce.current) return;
+    seenNonce.current = refreshNonce;
+    sourceRef.current?.restart();
+  }, [refreshNonce]);
+  return useMemo(() => {
+    if (!appName) return { loading: false, runs: [] };
+    if (!cluster) return { loading: false, runs: [], error: NO_CONTROL_PLANE };
+    if (!snapshot) return { loading: true, runs: [] };
+    const tektonCluster = cluster;
+    const taskRunsByName = new Map(snapshot.taskRuns.map((tr) => [tr.metadata.name, tr]));
+    const runs = snapshot.pipelineRuns.map((pr) => toPipelineRunSummary(pr, tektonCluster, taskRunsByName)).sort((a, b) => new Date(b.startTime ?? 0).getTime() - new Date(a.startTime ?? 0).getTime());
+    linkFlowSlugsByChainId(runs);
+    return { loading: snapshot.loading, runs, ...snapshot.error ? { error: snapshot.error } : {} };
+  }, [appName, cluster, snapshot]);
 }
 
 export { chainIdOf, isGuardrailPipeline, isQueued, linkFlowSlugsByChainId, toPipelineRunSummary, toTaskRunSummary, useTektonPipelineRuns };
