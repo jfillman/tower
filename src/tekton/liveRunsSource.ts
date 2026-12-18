@@ -16,10 +16,14 @@ const POLL_MS = 6000;
 const STREAM_FLUSH_MS = 250;
 // A stream that ended (the server closed it, a lagging viewer, a replica restart) is reopened after this long, for a
 // fresh snapshot; one that keeps ending within STREAM_SHORT_MS of opening, STREAM_MAX_SHORT times running, gives way
-// to polling for as long as the source lives.
+// to polling (see STREAM_RETRY_POLLS).
 const STREAM_RECONNECT_MS = 2000;
 const STREAM_SHORT_MS = 30_000;
 const STREAM_MAX_SHORT = 3;
+// A source that fell back to polling tries the stream again after this many polls (about a minute). The source lives as
+// long as the page, and the fallback is often tripped by a passing cause (connections busy while the page loads), so
+// polling must not become permanent. A retried stream that again ends early goes straight back to polling.
+const STREAM_RETRY_POLLS = 10;
 
 export type LiveRunsApis = {
   discoveryApi: { getBaseUrl(id: string): Promise<string> };
@@ -90,8 +94,11 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
     generation = gen;
     const live = () => generation === gen;
 
+    let pollsSinceStream = 0;
+    let shortLived = 0;
     async function poll() {
       gen.polling = true;
+      pollsSinceStream += 1;
       try {
         const result = await reads.poll(apis, app);
         if (!live()) return;
@@ -99,12 +106,19 @@ function createSource(apis: LiveRunsApis, app: string, reads: LiveRunsReads, onC
       } catch (e) {
         if (live()) emit({ ...current, loading: false, error: String(e) });
       }
-      if (live()) gen.timer = setTimeout(poll, POLL_MS);
+      if (!live()) return;
+      if (pollsSinceStream >= STREAM_RETRY_POLLS) {
+        pollsSinceStream = 0;
+        gen.polling = false;
+        shortLived = STREAM_MAX_SHORT - 1;
+        gen.timer = setTimeout(stream, POLL_MS);
+      } else {
+        gen.timer = setTimeout(poll, POLL_MS);
+      }
     }
 
     const pipelineRuns = new Map<string, RawPipelineRun>();
     const taskRuns = new Map<string, RawTaskRun>();
-    let shortLived = 0;
     function flushSoon() {
       if (gen.flushTimer) return;
       gen.flushTimer = setTimeout(() => {

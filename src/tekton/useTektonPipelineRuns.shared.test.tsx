@@ -1,3 +1,4 @@
+import React, { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useTektonPipelineRuns } from './useTektonPipelineRuns';
 
@@ -54,4 +55,15 @@ it('a page with three callers for one app opens one live stream, and closes it w
   expect(result.current.shell.runs[0]).not.toBe(result.current.tab.runs[0]);
   act(() => unmount());
   expect(opened[0].signal.aborted).toBe(true);
+});
+
+it('under StrictMode (effects mounted twice) the page still ends up with exactly one open stream', async () => {
+  opened.length = 0;
+  const { result, unmount } = renderHook(() => usePage(), {
+    wrapper: ({ children }: { children: React.ReactNode }) => <StrictMode>{children}</StrictMode>,
+  });
+  await waitFor(() => expect(result.current.tab.runs.map(r => r.name)).toEqual(['p1']));
+  expect(opened.filter(o => !o.signal.aborted)).toHaveLength(1);
+  act(() => unmount());
+  expect(opened.filter(o => !o.signal.aborted)).toHaveLength(0);
 });

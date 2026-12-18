@@ -176,4 +176,42 @@ describe('liveRunsSource', () => {
     await jest.advanceTimersByTimeAsync(300);
     expect(seen.at(-1)?.pipelineRuns).toEqual([pr('from-poll')]);
   });
+
+  it('tries the stream again after ten polls, and goes back to polling if it again ends early', async () => {
+    jest.useFakeTimers();
+    let attempts = 0;
+    const { opened, stream: openStream } = openStreams();
+    const stream = jest.fn((...args: Parameters<LiveRunsReads['stream']>) => {
+      attempts += 1;
+      return attempts === 1 ? Promise.reject(new Error('busy')) : openStream(...args);
+    });
+    const poll = jest.fn(async () => ({ pipelineRuns: [], taskRuns: [] }));
+    liveRunsSource(apis(), 'app-a', { stream, poll }).subscribe(() => {});
+    await jest.advanceTimersByTimeAsync(0);
+    expect(poll).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(9 * 6000);
+    expect(poll).toHaveBeenCalledTimes(10);
+    expect(stream).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(6000);
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(poll).toHaveBeenCalledTimes(10);
+    // The retried stream answers, then ends at once: straight back to polling, no burst of reconnects.
+    opened[0].handlers.onSnapshot({ pipelineRuns: [], taskRuns: [] });
+    opened[0].end();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(poll).toHaveBeenCalledTimes(11);
+    expect(stream).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a caller that joins after the snapshot the current runs at once, without a new read', async () => {
+    const { opened, stream } = openStreams();
+    const a = apis();
+    liveRunsSource(a, 'app-a', { stream, poll: jest.fn() }).subscribe(() => {});
+    await flush();
+    opened[0].handlers.onSnapshot({ pipelineRuns: [pr('p1')], taskRuns: [] });
+    const late = liveRunsSource(a, 'app-a', { stream, poll: jest.fn() });
+    late.subscribe(() => {});
+    expect(late.snapshot()).toMatchObject({ loading: false, pipelineRuns: [pr('p1')] });
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
 });
