@@ -66,7 +66,7 @@
     "@backstage/cli": "^0.37.0",
     "@backstage/cli-defaults": "^0.1.9",
     "@jest/environment-jsdom-abstract": "~30.2.0",
-    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^14.0.0",
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.1",
