@@ -17,6 +17,8 @@ import { useReleaseRecordDoc, useSubmitHumanContext } from './useReleaseRecordPe
 import { useReleaseSignoff, countedSignoffs } from './releaseFlow.esm.js';
 import { ReleaseSignoffPanel } from './ReleaseSignoffPanel.esm.js';
 import { ReleaseOutcomePanel } from './ReleaseOutcome.esm.js';
+import { ReleaseTiming } from './ReleaseTiming2.esm.js';
+import { timingFor } from './releaseTiming.esm.js';
 import { TextLink, Button, ActionSelect, EmptyNote, Hint, Fact, StatusChip, ColumnLabel, Callout } from './ui/index.esm.js';
 import { PrRef, prFromSummary, OPENING_PR, PrReceipt } from './ui/PrRef.esm.js';
 import { isSignedAndAttested, platformSigned } from './supplyChain.esm.js';
@@ -262,7 +264,8 @@ function ReleaseRecordDetail({
   onBack,
   name,
   signoffEnv,
-  allNames
+  allNames,
+  timings
 }) {
   const t = useHangarTokens();
   const classes = useStyles({ t });
@@ -481,6 +484,7 @@ function ReleaseRecordDetail({
             /* @__PURE__ */ jsx("span", { className: classes.promoEnv, children: p.toEnv }),
             /* @__PURE__ */ jsx("span", { className: classes.promoWhen, children: formatDateTime(p.at) })
           ] }, `${p.fromEnv}-${p.toEnv}`)) }),
+          timings && record.deployments.some((d) => !d.cloud) && /* @__PURE__ */ jsx("div", { className: classes.kv, children: record.deployments.filter((d) => !d.cloud).map((d) => /* @__PURE__ */ jsx(Fact, { inline: true, label: `Timing in ${d.env}`, children: /* @__PURE__ */ jsx(ReleaseTiming, { timing: timingFor(timings, record.imageTag, d.env, d.cluster) }) }, d.env)) }),
           liveDeployment && /* @__PURE__ */ jsxs("div", { className: classes.kv, children: [
             liveDeployment.rolloutStrategy && /* @__PURE__ */ jsx(Fact, { inline: true, label: "Rollout strategy", children: liveDeployment.rolloutStrategy }),
             liveDeployment.argoRevision && /* @__PURE__ */ jsx(Fact, { inline: true, label: "Argo CD revision", children: liveDeployment.argoRevision.slice(0, 10) }),

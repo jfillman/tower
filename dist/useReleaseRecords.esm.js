@@ -210,6 +210,7 @@ function buildReleaseRecords(appName, pipelineEnvironments, releases, gitopsPrs,
       return {
         env: e.env,
         cluster: e.cluster,
+        cloud: e.cloud ? true : void 0,
         deployedAt: row.cells[e.env].date,
         isLive: live,
         argoRevision: live ? e.argoRevision : void 0,

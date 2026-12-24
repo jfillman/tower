@@ -16,6 +16,9 @@ import { buildCdEnvDelivery } from '../useCdDelivery.esm.js';
 import { ArgoCommandPanel } from './deployments/ArgoCommandPanel.esm.js';
 import { TroubleshootBanner } from './deployments/TroubleshootBanner.esm.js';
 import { useNamespaceEvents } from '../deployment/useNamespaceEvents.esm.js';
+import { useReleaseDurations } from '../useReleaseDurations.esm.js';
+import { timingFor } from '../releaseTiming.esm.js';
+import { ReleaseTimingNote } from '../ReleaseTiming2.esm.js';
 import { StageDetail } from './deployments/StageDetail.esm.js';
 import { usePageVisible, useFastLivePoll, livePollMs, ARGO_WATCH_POLL_MS } from '../livePoll.esm.js';
 import { isPreviewEnvName, isRolloutActive, envTierOf, imageTag, health, envStageRank } from '../types.esm.js';
@@ -61,6 +64,7 @@ function DeploymentsTab() {
   const visible = usePageVisible();
   const [moving, setMoving] = useState(false);
   const { environments, loading, error, appName, gitopsPrs, pipelineOrder, deployHistory, provenanceByImage, refresh } = useReleaseContext({ argoPollMs: livePollMs(visible, moving, ARGO_WATCH_POLL_MS) });
+  const releaseTimings = useReleaseDurations(appName);
   const cdEnvs = useMemo(() => environments.filter((e) => !isPreviewEnvName(e.env)), [environments]);
   const deliveries = useMemo(
     () => cdEnvs.map((env2) => ({
@@ -192,6 +196,7 @@ function DeploymentsTab() {
   const hasSupplyChain = Boolean(provenance) && (provenance.loading || Boolean(provenance.data));
   const rolloutProgress = env.workload?.kind === "Rollout" ? env.workload.canaryProgress : void 0;
   const activeDelivery = delivery.current ?? delivery.previous;
+  const releaseTiming = env.cloud || !activeDelivery ? void 0 : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster, delivery.current ? "newest" : "started");
   const incomingTag = delivery.current ? deliveryTag(delivery.current) : void 0;
   let liveTag;
   if (incomingTag) {
@@ -283,20 +288,24 @@ function DeploymentsTab() {
       ] }) }),
       activeDelivery && selectedStepKey ? /* @__PURE__ */ jsxs(Fragment, { children: [
         /* @__PURE__ */ jsx("hr", { className: classes.dagDivider }),
-        /* @__PURE__ */ jsx("div", { className: classes.stageDetailInner, children: /* @__PURE__ */ jsx(
-          StageDetail,
-          {
-            delivery: activeDelivery,
-            selectedKey: selectedStepKey,
-            gateCi,
-            argoOperationMessage: env.argoOperationMessage,
-            argoResources: env.argoResources,
-            targetImageTag: deliveryTag(activeDelivery),
-            env,
-            rolloutProgress,
-            onSelectStage: setSelectedStepKey
-          }
-        ) })
+        /* @__PURE__ */ jsxs("div", { className: classes.stageDetailInner, children: [
+          !env.cloud && /* @__PURE__ */ jsx(ReleaseTimingNote, { timings: releaseTimings }),
+          /* @__PURE__ */ jsx(
+            StageDetail,
+            {
+              delivery: activeDelivery,
+              selectedKey: selectedStepKey,
+              gateCi,
+              argoOperationMessage: env.argoOperationMessage,
+              argoResources: env.argoResources,
+              targetImageTag: deliveryTag(activeDelivery),
+              releaseTiming,
+              env,
+              rolloutProgress,
+              onSelectStage: setSelectedStepKey
+            }
+          )
+        ] })
       ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
         /* @__PURE__ */ jsx("hr", { className: classes.dagDivider }),
         /* @__PURE__ */ jsxs("div", { className: classes.stageDetailInner, children: [

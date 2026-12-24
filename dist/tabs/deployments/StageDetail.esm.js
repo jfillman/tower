@@ -15,6 +15,7 @@ import { RolloutControls } from './RolloutControls.esm.js';
 import { imageTag } from '../../types.esm.js';
 import { SectionTitle, EmptyNote, StatusChip, TextLink, Button } from '../../ui/index.esm.js';
 import { PrRef, prFromSummary } from '../../ui/PrRef.esm.js';
+import { ReleaseTiming } from '../../ReleaseTiming2.esm.js';
 import { Tooltip } from '../../ui/Tooltip.esm.js';
 
 function rolloutControlsFor(env) {
@@ -184,7 +185,7 @@ function healthyNote(step) {
   if (step?.status === "bad") return "ArgoCD reports this degraded - see the banner above for detail.";
   return "Not finished yet.";
 }
-function StageDetail({
+function StageDetailBody({
   delivery,
   selectedKey,
   gateCi,
@@ -335,6 +336,15 @@ function StageDetail({
         rolloutControlsFor(env)
       ] });
     })()
+  ] });
+}
+function StageDetail({
+  releaseTiming,
+  ...props
+}) {
+  return /* @__PURE__ */ jsxs(Fragment, { children: [
+    releaseTiming !== void 0 && /* @__PURE__ */ jsx("div", { style: { marginBottom: 8 }, children: /* @__PURE__ */ jsx(ReleaseTiming, { timing: releaseTiming }) }),
+    /* @__PURE__ */ jsx(StageDetailBody, { ...props })
   ] });
 }
 

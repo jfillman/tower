@@ -10,6 +10,7 @@ import { useHangarTokens } from '../../brand/tokens.esm.js';
 import { DEFAULT_DORA_WINDOW, DORA_WINDOWS, isDoraWindow } from '../../fleet/dora.esm.js';
 import { buildOpsWallModel } from '../../fleet/opsWallModel.esm.js';
 import { useDoraMetrics } from '../../fleet/useDoraMetrics.esm.js';
+import { useRolloutDurations } from '../../fleet/useRolloutDurations.esm.js';
 import { useFleetPipelineRuns } from '../../fleet/useFleetPipelineRuns.esm.js';
 import { useFleetPipelineHistory } from '../../fleet/useFleetPipelineHistory.esm.js';
 import { parseCategories, formatCategories } from '../../fleet/pipelineHistory.esm.js';
@@ -24,7 +25,7 @@ import { useProvisioning } from '../../provisioning/useProvisioning.esm.js';
 import { useFleetEnvironments } from '../../useFleetEnvironments.esm.js';
 import { useFleetRoster } from '../../useFleetRoster.esm.js';
 import { useFleetSlos } from '../../useFleetSlos.esm.js';
-import { ActivityPanel, ReleaseCalendarPanel, DoraPanel, DeploymentsPanel, PipelinesPanel, AttentionPanel, FitContext } from './opswall/panels.esm.js';
+import { ActivityPanel, ReleaseCalendarPanel, RolloutDurationPanel, DoraPanel, DeploymentsPanel, PipelinesPanel, AttentionPanel, FitContext } from './opswall/panels.esm.js';
 import { useOpsStyles } from './opswall/styles.esm.js';
 import { FilterSelect, FilterChips } from '../../ui/index.esm.js';
 import { useRegisteredClusters } from '../../environments/registeredClusters.esm.js';
@@ -137,6 +138,7 @@ function OpsWallDashboard({ fit = false }) {
   const records = useFleetReleaseRecords();
   const events = useFleetReleaseEvents();
   const dora = useDoraMetrics(doraWindow, appFilter ? [...appFilter] : void 0);
+  const rolloutDurations = useRolloutDurations(doraWindow);
   const notificationsApi = useApi(notificationsApiRef);
   const fetchActivity = useCallback(
     () => notificationsApi.getNotifications({ limit: 40, sort: "created", sortOrder: "desc" }).then((res) => res.notifications),
@@ -381,6 +383,18 @@ function OpsWallDashboard({ fit = false }) {
       },
       "dora"
     ),
+    rolloutDuration: /* @__PURE__ */ jsx(
+      RolloutDurationPanel,
+      {
+        rows: rolloutDurations.data,
+        error: rolloutDurations.error,
+        loading: rolloutDurations.loading,
+        stale: rolloutDurations.data ? staleNote(rolloutDurations, now) : void 0,
+        sourceLabel: rolloutDurations.sourceLabel,
+        windowDays: doraWindow
+      },
+      "rollout-duration"
+    ),
     releases: /* @__PURE__ */ jsx(
       ReleaseCalendarPanel,
       {
@@ -407,14 +421,14 @@ function OpsWallDashboard({ fit = false }) {
   const n = columnCount(width);
   let columns;
   if (n === 3) {
-    columns = [[panels.attention, panels.activity], [panels.pipelines], [panels.deployments, panels.releases, panels.dora]];
+    columns = [[panels.attention, panels.activity], [panels.pipelines], [panels.deployments, panels.releases, panels.dora, panels.rolloutDuration]];
   } else if (n === 2) {
     columns = [
       [panels.attention, panels.pipelines, panels.activity],
-      [panels.deployments, panels.releases, panels.dora]
+      [panels.deployments, panels.releases, panels.dora, panels.rolloutDuration]
     ];
   } else {
-    columns = [[panels.attention, panels.pipelines, panels.deployments, panels.releases, panels.dora, panels.activity]];
+    columns = [[panels.attention, panels.pipelines, panels.deployments, panels.releases, panels.dora, panels.rolloutDuration, panels.activity]];
   }
   return /* @__PURE__ */ jsxs("div", { className: fit ? `${c.root} ${c.rootFit}` : c.root, ref: rootRef, children: [
     probes,

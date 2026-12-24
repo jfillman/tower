@@ -9,6 +9,8 @@ import { NicknameChip } from './tabs/deployments/ImageTagPill.esm.js';
 import { outcomeChip } from './ReleaseOutcome.esm.js';
 import { changeRequestTone } from './ReleaseRecordEvidence.esm.js';
 import { displayScore } from './useReleaseRecords.esm.js';
+import { ReleaseTiming } from './ReleaseTiming2.esm.js';
+import { furthestDeployment, timingFor } from './releaseTiming.esm.js';
 import { SectionTitle, TextLink, Count, StatusChip, IconButton } from './ui/index.esm.js';
 import { markForPr } from './fleetMarks.esm.js';
 import { AgentMark } from './AgentMark.esm.js';
@@ -81,7 +83,8 @@ function ReleaseRecordList({
   flightEnvs,
   onOpen,
   onChangelog,
-  marks
+  marks,
+  timings
 }) {
   const t = useHangarTokens();
   const classes = useStyles({ t });
@@ -114,6 +117,8 @@ function ReleaseRecordList({
       const outcome = outcomeChip(record.outcome);
       const prAuthor = record.pullRequests[0]?.author;
       const agentMark = marks?.length ? record.pullRequests.map((pr) => markForPr(marks, pr)).find(Boolean) : void 0;
+      const timed = furthestDeployment(record.deployments, flightEnvs);
+      const timing = timed?.cloud ? void 0 : timingFor(timings, record.imageTag, timed?.env, timed?.cluster);
       return /* @__PURE__ */ jsxs(
         "button",
         {
@@ -146,6 +151,10 @@ function ReleaseRecordList({
                   " \xB7 ",
                   /* @__PURE__ */ jsx(AgentMark, { mark: agentMark })
                 ] })
+              ] }),
+              timing !== void 0 && /* @__PURE__ */ jsxs("div", { style: { marginTop: 6, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }, children: [
+                /* @__PURE__ */ jsx("span", { className: classes.date, children: timed?.env }),
+                /* @__PURE__ */ jsx(ReleaseTiming, { timing })
               ] }),
               flightEnvs && flightEnvs.length > 1 && /* @__PURE__ */ jsx("div", { className: classes.ladder, "aria-label": "Flight environments", children: flightEnvs.map((env) => {
                 const d = record.deployments.find((x) => x.env.toLowerCase() === env.toLowerCase());
