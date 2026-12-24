@@ -155,12 +155,13 @@ const hasStarted = (e: ReleaseTimingEntry) => startOf(e.duration) !== undefined 
 
 /**
  * Whether `e` ran after `record`. By start time when both have one: an older PR can merge after a newer one, and is then
- * the one rolling out. Else by when their PRs opened.
+ * the one rolling out. Else by when their PRs opened, also when the starts are equal: a rollback in mid-rollout keeps the
+ * rollout's start time.
  */
 function ranAfter(e: ReleaseTimingEntry, record: ReleaseTimingEntry): boolean {
   const a = startOf(e.duration);
   const b = startOf(record.duration);
-  if (a !== undefined && b !== undefined) return a > b;
+  if (a !== undefined && b !== undefined && a !== b) return a > b;
   return Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt;
 }
 

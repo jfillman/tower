@@ -208,6 +208,8 @@ describe('timing per environment', () => {
       releaseTiming(timingFor(parseReleaseTimings({ releases: [stuck, ...newer] }), a, 'prod', 'c1'));
     expect(view().inProgress).toBe(true);
     const later = { ...running, startedAt: '2099-01-01T00:00:00Z' };
+    // Same start: rolled back in mid-rollout, which keeps the rollout's start time.
+    expect(view(record('prod', running, '2026-12-02T09:00:00Z', 'progressing', '1.1.2-bbb'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
     expect(view(record('prod', later, '2026-12-02T09:00:00Z', 'progressing', '1.1.2-bbb'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
     // Started, though its controller reports no duration.
     expect(view(record('prod', null, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb')).inProgress).toBe(false);
