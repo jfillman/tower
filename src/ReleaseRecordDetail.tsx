@@ -584,11 +584,11 @@ export function ReleaseRecordDetail({
                 ))}
               </div>
             )}
-            {timings && record.deployments.length > 0 && (
+            {timings && record.deployments.some(d => !d.cloud) && (
               <div className={classes.kv}>
-                {record.deployments.map(d => (
+                {record.deployments.filter(d => !d.cloud).map(d => (
                   <Fact inline key={d.env} label={`Timing in ${d.env}`}>
-                    <ReleaseTiming duration={timingFor(timings, record.imageTag, d.env, d.cluster)} />
+                    <ReleaseTiming timing={timingFor(timings, record.imageTag, d.env, d.cluster)} />
                   </Fact>
                 ))}
               </div>

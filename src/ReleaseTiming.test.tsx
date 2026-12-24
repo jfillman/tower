@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { ReleaseRecordList } from './ReleaseRecordList';
-import { ReleaseTiming } from './ReleaseTiming';
+import { ReleaseTiming, ReleaseTimingNote } from './ReleaseTiming';
 import {
   formatSeconds,
   furthestDeployment,
@@ -8,6 +8,7 @@ import {
   parseReleaseTimings,
   releaseTiming,
   timingFor,
+  type ReleaseDuration,
 } from './releaseTiming';
 import type { ReleaseRecord } from './useReleaseRecords';
 import { buildRolloutDurationRows, rolloutDurationQueries } from './fleet/rolloutDuration';
@@ -18,10 +19,15 @@ const full = {
   manualPauseSeconds: 123,
   completionStatus: 'Promoted',
 };
+const running = { ...full, finishedAt: null, manualPauseSeconds: null, completionStatus: null };
+
+const timed = (duration: ReleaseDuration | null, state?: string) => ({ duration, state });
+const tones = (container: HTMLElement) =>
+  [...container.querySelectorAll('span')].map(c => /-(ok|warn|bad|info|neutral)-/.exec(c.className)?.[1]).filter(Boolean);
 
 describe('release timing', () => {
   it('shows total, progressing (total minus manual pause) and waiting for a record with all four fields', () => {
-    expect(releaseTiming(full)).toMatchObject({
+    expect(releaseTiming(timed(full, 'healthy'))).toMatchObject({
       recorded: true,
       totalSeconds: 723,
       progressingSeconds: 600,
@@ -29,7 +35,7 @@ describe('release timing', () => {
       inProgress: false,
       completionStatus: 'Promoted',
     });
-    render(<ReleaseTiming duration={full} />);
+    render(<ReleaseTiming timing={timed(full, 'healthy')} />);
     expect(screen.getByText('Total 12m 3s')).toBeTruthy();
     expect(screen.getByText('Progressing 10m')).toBeTruthy();
     expect(screen.getByText('Waiting on approval 2m 3s')).toBeTruthy();
@@ -37,34 +43,86 @@ describe('release timing', () => {
   });
 
   it('says "not recorded", never 0s, for a release whose duration is null (before Argo Rollouts 1.11)', () => {
-    const { container } = render(<ReleaseTiming duration={null} />);
+    const { container } = render(<ReleaseTiming timing={timed(null, 'healthy')} />);
     expect(screen.getByText('Timing not recorded')).toBeTruthy();
     expect(container.textContent).not.toMatch(/0s/);
     // A duration object with no start is the same: nothing to measure from.
-    expect(releaseTiming({ ...full, startedAt: null }).recorded).toBe(false);
+    expect(releaseTiming(timed({ ...full, startedAt: null }, 'healthy'))).toMatchObject({ recorded: false, notStarted: false });
+    // So is no record at all.
+    expect(releaseTiming(null)).toMatchObject({ recorded: false, notStarted: false });
   });
 
   it('shows nothing while the duration is not read yet (undefined)', () => {
-    const { container } = render(<ReleaseTiming duration={undefined} />);
+    const { container } = render(<ReleaseTiming timing={undefined} />);
     expect(container.textContent).toBe('');
   });
 
   it('shows an aborted completionStatus as a failed chip', () => {
-    render(<ReleaseTiming duration={{ ...full, completionStatus: 'Aborted' }} />);
+    render(<ReleaseTiming timing={timed({ ...full, completionStatus: 'Aborted' }, 'aborted')} />);
     const chip = screen.getByText('Aborted');
     expect(chip).toBeTruthy();
     expect(chip.className).toMatch(/bad/);
   });
 
-  it('keeps a reported zero manual pause as 0s, and a rollout still running without a total', () => {
-    render(<ReleaseTiming duration={{ ...full, manualPauseSeconds: 0 }} />);
+  it('takes no reported pause on a finished rollout as none: 0s waiting, progressing is the total', () => {
+    render(<ReleaseTiming timing={timed({ ...full, manualPauseSeconds: null }, 'healthy')} />);
+    expect(screen.getByText('Total 12m 3s')).toBeTruthy();
+    expect(screen.getByText('Progressing 12m 3s')).toBeTruthy();
     expect(screen.getByText('Waiting on approval 0s')).toBeTruthy();
-    expect(releaseTiming({ ...full, finishedAt: null, completionStatus: null })).toMatchObject({
-      recorded: true,
-      inProgress: true,
-      totalSeconds: undefined,
-      progressingSeconds: undefined,
-    });
+  });
+
+  it('never says "not recorded" for a running rollout, nor shows its pause time as final', () => {
+    const { container, rerender } = render(<ReleaseTiming timing={timed(running, 'progressing')} />);
+    expect(screen.getByText('Total running')).toBeTruthy();
+    expect(screen.getByText('Progressing running')).toBeTruthy();
+    expect(screen.getByText('Waiting on approval known once a pause ends')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/not recorded/);
+
+    rerender(<ReleaseTiming timing={timed({ ...running, manualPauseSeconds: 123 }, 'progressing')} />);
+    expect(screen.getByText('Progressing running')).toBeTruthy();
+    expect(screen.getByText('Waiting on approval 2m 3s so far')).toBeTruthy();
+  });
+
+  it.each(['superseded', 'rolled-back', 'closed'])('does not call a %s release without a finish running', state => {
+    const { container, rerender } = render(<ReleaseTiming timing={timed(running, state)} />);
+    expect(releaseTiming(timed(running, state)).inProgress).toBe(false);
+    expect(container.textContent).not.toMatch(/running|so far|known once/);
+    expect(screen.getByText('Total no finish recorded')).toBeTruthy();
+    expect(screen.getByText('Waiting on approval not recorded')).toBeTruthy();
+    expect(screen.getByText(state)).toBeTruthy();
+
+    rerender(<ReleaseTiming timing={timed({ ...running, manualPauseSeconds: 60 }, state)} />);
+    expect(screen.getByText('Waiting on approval at least 1m')).toBeTruthy();
+  });
+
+  it('keeps a RolledBack rollout running until it has a finish', () => {
+    const rolling = { ...running, completionStatus: 'RolledBack' };
+    expect(releaseTiming(timed(rolling, 'progressing')).inProgress).toBe(true);
+    render(<ReleaseTiming timing={timed(rolling, 'progressing')} />);
+    expect(screen.getByText('Total running')).toBeTruthy();
+    expect(screen.getByText('RolledBack')).toBeTruthy();
+  });
+
+  it('says "not started" for a release whose rollout has not begun', () => {
+    render(<ReleaseTiming timing={timed(null, 'proposed')} />);
+    expect(screen.getByText('Timing: not started')).toBeTruthy();
+    expect(screen.queryByText('Timing not recorded')).toBeNull();
+  });
+
+  it('is blue only while running, and neutral once finished', () => {
+    const { container, rerender } = render(<ReleaseTiming timing={timed(running, 'progressing')} />);
+    expect(tones(container)).toEqual(['info', 'info', 'neutral']);
+    rerender(<ReleaseTiming timing={timed({ ...full, completionStatus: 'FastPromoted' }, 'healthy')} />);
+    expect(tones(container)).toEqual(['neutral', 'neutral', 'neutral', 'ok']);
+  });
+
+  it('says a failed read failed, and marks an old answer', () => {
+    const { container, rerender } = render(<ReleaseTimingNote timings={{ entries: [], updatedAt: Date.now() }} />);
+    expect(container.textContent).toBe('');
+    rerender(<ReleaseTimingNote timings={{ error: 'HTTP 502' }} />);
+    expect(screen.getByText("Couldn't load release timing: HTTP 502")).toBeTruthy();
+    rerender(<ReleaseTimingNote timings={{ entries: [], updatedAt: Date.now() - 5 * 60_000, error: 'HTTP 502' }} />);
+    expect(screen.getByText('Release timing is stale, last read 5m ago: HTTP 502')).toBeTruthy();
   });
 
   it('formats and parses defensively', () => {
@@ -81,9 +139,9 @@ describe('release timing', () => {
 });
 
 describe('timing per environment', () => {
-  const record = (env: string, duration: unknown, prCreatedAt = '2026-12-01T09:00:00Z') => ({
+  const record = (env: string, duration: unknown, prCreatedAt = '2026-12-01T09:00:00Z', state = 'healthy') => ({
     name: `release-tracking-${env}-${prCreatedAt}`,
-    data: { image: 'ghcr.io/o/bags:1.1.1-e9080a0@sha256:abc', env, cluster: 'c1', prCreatedAt },
+    data: { image: 'ghcr.io/o/bags:1.1.1-e9080a0@sha256:abc', env, cluster: 'c1', prCreatedAt, state },
     duration,
   });
 
@@ -97,13 +155,27 @@ describe('timing per environment', () => {
       ],
     });
     const tag = '1.1.1-e9080a0';
-    expect(timingFor(timings, tag, 'dev', 'c1')).toEqual(full);
-    expect(timingFor(timings, tag, 'prod', 'c1')?.completionStatus).toBe('Aborted');
-    expect(timingFor(timings, tag, 'qa', 'c1')).toBeNull();
+    expect(timingFor(timings, tag, 'dev', 'c1')).toMatchObject({ state: 'healthy', duration: full });
+    expect(timingFor(timings, tag, 'prod', 'c1')?.duration?.completionStatus).toBe('Aborted');
+    expect(timingFor(timings, tag, 'qa', 'c1')).toMatchObject({ state: 'healthy', duration: null });
     // Read, but no record there: not recorded. Not read at all: nothing to show.
     expect(timingFor(timings, tag, 'dev', 'other')).toBeNull();
     expect(timingFor(undefined, tag, 'dev', 'c1')).toBeUndefined();
     expect(parseReleaseTimings({ error: 'x' })).toBeUndefined();
+  });
+
+  it('does not let a newer record that never ran hide the earlier run', () => {
+    const tag = '1.1.1-e9080a0';
+    const newer = '2026-12-03T09:00:00Z';
+    for (const state of ['proposed', 'merged', 'closed']) {
+      const reissued = parseReleaseTimings({ releases: [record('prod', full), record('prod', null, newer, state)] });
+      expect(timingFor(reissued, tag, 'prod', 'c1')).toMatchObject({ state: 'healthy', duration: full });
+      const onlyNew = parseReleaseTimings({ releases: [record('prod', null, newer, state)] });
+      expect(releaseTiming(timingFor(onlyNew, tag, 'prod', 'c1')).notStarted).toBe(true);
+      // The earlier run was before 1.11: it ran, so its timing is not recorded rather than not started.
+      const unrecorded = parseReleaseTimings({ releases: [record('prod', null), record('prod', null, newer, state)] });
+      expect(releaseTiming(timingFor(unrecorded, tag, 'prod', 'c1')).notStarted).toBe(false);
+    }
   });
 
   it('times the furthest Flight environment the release reached', () => {
@@ -134,8 +206,12 @@ describe('timing per environment', () => {
       confidence: 55,
     } as unknown as ReleaseRecord;
     const timings = parseReleaseTimings({ releases: [record('prod', full)] });
-    render(<ReleaseRecordList records={[row]} totalKnown={1} onOpen={jest.fn()} timings={timings} />);
+    const { rerender } = render(<ReleaseRecordList records={[row]} totalKnown={1} onOpen={jest.fn()} timings={timings} />);
     expect(screen.getByText('Total 12m 3s')).toBeTruthy();
+    // A cloud target has no Rollout to time.
+    const cloudRow = { ...row, deployments: row.deployments.map(d => ({ ...d, cloud: true })) };
+    rerender(<ReleaseRecordList records={[cloudRow]} totalKnown={1} onOpen={jest.fn()} timings={timings} />);
+    expect(screen.queryByText(/^Total/)).toBeNull();
   });
 });
 

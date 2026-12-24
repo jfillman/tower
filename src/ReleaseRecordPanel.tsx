@@ -4,6 +4,7 @@ import type { Theme } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens, type HangarTokens } from './brand/tokens';
 import { StatusChip, TextLink, Tooltip } from './ui';
 import { ReleaseRecordList } from './ReleaseRecordList';
+import { ReleaseTimingNote } from './ReleaseTiming';
 import { useReleaseDurations } from './useReleaseDurations';
 import { ReleaseRecordDetail } from './ReleaseRecordDetail';
 import { ReleaseRecordCompare } from './ReleaseRecordCompare';
@@ -81,6 +82,8 @@ export function ReleaseRecordPanel({
     return liveRecords.map(r => withRecordedEvidence(r, byTag.get(r.imageTag)));
   }, [liveRecords, names]);
   const timings = useReleaseDurations(appName);
+  // Cloud targets have no timing, so a failed read of it says nothing about an app that has only those.
+  const timingNote = records.some(r => r.deployments.some(d => !d.cloud)) ? <ReleaseTimingNote timings={timings} /> : null;
   // The PRs agents opened through Clearance on the repos these records' PRs live in (mounts.tsx), for the marks.
   const marks = useRepoMarks(useMemo(() => records.flatMap(r => r.pullRequests.map(pr => repoSlugOfUrl(pr.url))), [records]));
   const [ownOpenId, setOwnOpenId] = useState<string | null>(null);
@@ -131,9 +134,10 @@ export function ReleaseRecordPanel({
     return (
       <>
         {picker}
+        {timingNote}
         <ReleaseRecordDetail
         record={open}
-        timings={timings}
+        timings={timings.entries}
         name={names?.byTag.get(open.imageTag)}
         allNames={names?.byTag}
         signoffEnv={signoffEnv}
@@ -164,13 +168,14 @@ export function ReleaseRecordPanel({
           {draftEditor}
         </NextReleaseCard>
       )}
+      {timingNote}
       <ReleaseRecordList
         records={records}
         totalKnown={totalKnown}
         names={names?.byTag}
         flightEnvs={flightEnvs}
         marks={marks}
-        timings={timings}
+        timings={timings.entries}
         onChangelog={names ? onChangelog : undefined}
         onOpen={setOpenId}
       />

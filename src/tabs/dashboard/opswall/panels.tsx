@@ -683,9 +683,10 @@ export function DoraPanel({
 // ---- Rollout duration (RO-6)
 
 /**
- * Fleet p50/p95 of Argo Rollouts' rollout_duration_seconds by status. Three states besides the numbers: still loading,
- * unavailable (the query failed), and no samples (the controller's metrics are not scraped yet, or no rollout finished
- * in the window); none of them shows a zero.
+ * p50/p95 of Argo Rollouts' rollout_duration_seconds by status, for the rollouts the queried Prometheus sees. Three
+ * states besides the numbers: still loading, unavailable (the query failed), and nothing to measure (metrics not
+ * scraped, nothing finished, or only first completions since a controller restart, which increase() cannot see); none
+ * of them shows a zero.
  */
 export function RolloutDurationPanel({
   rows,
@@ -715,8 +716,9 @@ export function RolloutDurationPanel({
   } else if (rows.length === 0) {
     body = (
       <Empty>
-        No rollout_duration_seconds samples on {sourceLabel}: the Argo Rollouts 1.11 controller's metrics are not scraped
-        yet, or no rollout finished in the last {windowDays} days.
+        No rollout durations to show from {sourceLabel} for the last {windowDays} days. Either the Argo Rollouts 1.11
+        controller's metrics are not scraped, or too few rollouts finished: the first of each status after a controller
+        restart is not counted.
       </Empty>
     );
   } else {
@@ -741,8 +743,8 @@ export function RolloutDurationPanel({
           </tbody>
         </table>
         <div className={c.doraNote}>
-          Whole-fleet rollout times by outcome, from the Argo Rollouts controller. One release's own times are on its
-          release record. Source: {sourceLabel}.
+          Rollout times by outcome, only for clusters whose Argo Rollouts metrics reach {sourceLabel}. The first rollout
+          of each status after a controller restart is not counted. One release's own times are on its release record.
         </div>
       </>
     );

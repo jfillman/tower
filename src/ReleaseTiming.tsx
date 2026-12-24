@@ -1,50 +1,83 @@
-import { StatusChip, Tooltip, type StatusTone } from './ui';
-import { formatSeconds, releaseTiming, type ReleaseDuration } from './releaseTiming';
+import { EmptyNote, StatusChip, Tooltip, type StatusTone } from './ui';
+import { relativeTime } from './shared/format';
+import { formatSeconds, releaseTiming, type RecordTiming } from './releaseTiming';
+import type { ReleaseDurations } from './useReleaseDurations';
 
-const NOT_RECORDED = 'not recorded';
-
+// The controller's CompletionStatus values (Argo Rollouts 1.11). Superseded, RolledBack and FastRolledBack are neutral.
 function completionTone(status: string): StatusTone {
-  const s = status.toLowerCase();
-  if (s === 'promoted' || s === 'healthy') return 'ok';
-  if (s === 'aborted' || s === 'degraded') return 'bad';
+  if (status === 'Promoted' || status === 'FastPromoted') return 'ok';
+  if (status === 'Aborted') return 'bad';
   return 'neutral';
+}
+
+/** The waiting-on-approval chip's text and hint. Before a finish the time holds only the pauses that have ended. */
+function waitingPart(seconds: number | undefined, inProgress: boolean, ended: boolean): { text: string; hint: string } {
+  if (inProgress) {
+    return {
+      text: seconds === undefined ? 'known once a pause ends' : `${formatSeconds(seconds)} so far`,
+      hint: 'Manual-pause time: the rollout waited on a person. A pause is added when it ends, so one going on now is not counted yet.',
+    };
+  }
+  if (ended) {
+    return {
+      text: seconds === undefined ? 'not recorded' : `at least ${formatSeconds(seconds)}`,
+      hint: 'Manual-pause time: the rollout waited on a person. A pause still open when the release ended is not counted.',
+    };
+  }
+  return { text: formatSeconds(seconds ?? 0), hint: 'Manual-pause time: the rollout waited on a person.' };
 }
 
 /**
  * A release's total, progressing and waiting-on-approval times as status chips (they say what state the release's time
- * is in; nothing here is clickable). A release whose duration glidepath-api has not recorded says "not recorded", never
- * "0s". `duration` undefined means not read: nothing is shown.
+ * is in; nothing here is clickable). Blue while the rollout runs, neutral once it is over. Waiting is never amber: the
+ * record does not say whether a pause is going on now. A release without a start says "not started" or "not recorded",
+ * never "0s". `timing` undefined means not read: nothing is shown.
  */
-export function ReleaseTiming({ duration }: { duration: ReleaseDuration | null | undefined }) {
-  if (duration === undefined) return null;
-  const v = releaseTiming(duration);
+export function ReleaseTiming({ timing }: { timing: RecordTiming | null | undefined }) {
+  if (timing === undefined) return null;
+  const v = releaseTiming(timing);
   if (!v.recorded) {
-    return (
+    return v.notStarted ? (
+      <Tooltip title="This release's rollout has not started here, so there is no time to show.">
+        <StatusChip tone="neutral">Timing: not started</StatusChip>
+      </Tooltip>
+    ) : (
       <Tooltip title="glidepath-api has recorded no timing for this release here. Releases from before Argo Rollouts 1.11 have none.">
-        <StatusChip tone="neutral">Timing {NOT_RECORDED}</StatusChip>
+        <StatusChip tone="neutral">Timing not recorded</StatusChip>
       </Tooltip>
     );
   }
-  // Total and progressing need a finish, so a running rollout says so. The manual pause is reported on its own.
-  const unfinished = v.inProgress ? 'running' : NOT_RECORDED;
-  const part = (label: string, sec: number | undefined, tone: StatusTone, hint: string, missing = NOT_RECORDED) => (
-    <Tooltip title={hint}>
-      <StatusChip tone={tone}>
-        {label} {sec === undefined ? missing : formatSeconds(sec)}
-      </StatusChip>
-    </Tooltip>
-  );
+  const tone: StatusTone = v.inProgress ? 'info' : 'neutral';
+  // Total and progressing need a finish. A release replaced mid-rollout never gets one.
+  const unfinished = v.inProgress ? 'running' : 'no finish recorded';
+  const waiting = waitingPart(v.waitingSeconds, v.inProgress, v.endedAs !== undefined);
   return (
-    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }} aria-label="Release timing">
-      {part('Total', v.totalSeconds, v.inProgress ? 'info' : 'neutral', 'Rollout start to finish.', unfinished)}
-      {part('Progressing', v.progressingSeconds, 'info', 'Total time minus manual pause: the rollout was moving.', unfinished)}
-      {part(
-        'Waiting on approval',
-        v.waitingSeconds,
-        v.waitingSeconds ? 'warn' : 'neutral',
-        'Manual-pause time: the rollout waited on a person.',
-      )}
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Release timing">
+      <Tooltip title="Rollout start to finish.">
+        <StatusChip tone={tone}>Total {v.totalSeconds === undefined ? unfinished : formatSeconds(v.totalSeconds)}</StatusChip>
+      </Tooltip>
+      <Tooltip title="Total time minus manual pause: the rollout was moving. Known once the rollout finishes.">
+        <StatusChip tone={tone}>
+          Progressing {v.progressingSeconds === undefined ? unfinished : formatSeconds(v.progressingSeconds)}
+        </StatusChip>
+      </Tooltip>
+      <Tooltip title={waiting.hint}>
+        <StatusChip tone="neutral">Waiting on approval {waiting.text}</StatusChip>
+      </Tooltip>
       {v.completionStatus && <StatusChip tone={completionTone(v.completionStatus)}>{v.completionStatus}</StatusChip>}
+      {!v.completionStatus && v.endedAs && <StatusChip tone="neutral">{v.endedAs}</StatusChip>}
     </span>
+  );
+}
+
+/** Says a timing read failed: nothing could be read, or what is shown is old. Nothing when the last read worked. */
+export function ReleaseTimingNote({ timings }: { timings: ReleaseDurations }) {
+  if (!timings.error) return null;
+  return (
+    <EmptyNote>
+      {timings.updatedAt === undefined
+        ? `Couldn't load release timing: ${timings.error}`
+        : `Release timing is stale, last read ${relativeTime(new Date(timings.updatedAt))}: ${timings.error}`}
+    </EmptyNote>
   );
 }

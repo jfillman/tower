@@ -10,7 +10,7 @@ import { usePolled, type Polled } from './usePolled';
 const POLL_MS = 5 * 60_000;
 
 /**
- * Fleet p50/p95 of rollout_duration_seconds by status, read through the same Prometheus path as the DORA panel
+ * p50/p95 of rollout_duration_seconds by status, read through the same Prometheus path as the DORA panel
  * (`tower.dora.metrics`, else tower.controlPlaneCluster's own Prometheus). An answer with no series is `data: []`.
  */
 export function useRolloutDurations(windowDays: number): Polled<RolloutDurationRow[]> & { sourceLabel: string } {

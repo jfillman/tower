@@ -226,13 +226,29 @@ status. A release has one timing per environment: the row shows the furthest Fli
 record shows each environment, and the stage detail shows the selected one.
 
 The values are glidepath-api's `duration` on its release records (Argo Rollouts 1.11's `status.duration`); Tower does
-not measure anything itself. With no duration there (an older controller, or a record already swept) Tower shows
-"not recorded", never zero. Tower reads them through the backend's `GET /release-timing?appName=`, which answers
-`{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration unchanged and only
-the image, environment, cluster and creation time of the rest. A backend without that route shows no timing at all.
+not measure anything itself. What it says when a time is missing:
 
-The Ops Wall's **Rollout duration** panel is separate: fleet-wide p50 and p95 of `rollout_duration_seconds` by status,
-from Prometheus (the same source as DORA). It says so when the query fails or the metric has no samples.
+| The release | Tower shows |
+|---|---|
+| Finished, no manual pause reported | Waiting `0s`, progressing equal to the total: the controller reports a pause total only when there was a pause |
+| Still running | Total and progressing `running`. Waiting is `known once a pause ends`, or the ended pauses' time `so far`: a pause is added when it ends |
+| Replaced, rolled back or closed before the controller reported a finish | `no finish recorded`, with the record's state; never "running" |
+| Has not started here (its PR is open, just merged or closed, or the sync failed) | `Timing: not started` |
+| Ran with no duration (an older controller), or its record was already swept | `Timing not recorded`, never zero |
+
+A rollout is over when it has a finish time or its record's state says so, not when it has a completion status: a
+rollback has its status while it still runs. When an image has several records in one environment, the newest one that
+started is shown. Cloud environments have no Rollout, so no timing.
+
+Tower reads the timings through the backend's `GET /release-timing?appName=`, every minute while the page is visible. It
+answers `{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration
+unchanged and only the image, environment, cluster, creation time and state of the rest. A backend without that route
+(404) shows no timing at all. A failed read says "Couldn't load release timing"; if there was an earlier answer it stays,
+marked "Release timing is stale, last read ...".
+
+The Ops Wall's **Rollout duration** panel is separate: p50 and p95 of `rollout_duration_seconds` by status, from
+Prometheus (the same source as DORA), for the clusters whose controller metrics reach it, by default the control-plane
+cluster only. It says so when the query fails or there is nothing to show; see [components](../components.md).
 
 ## Where it lives, and what runs on its own
 

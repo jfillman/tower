@@ -18,7 +18,7 @@ import type { PullRequestSummary } from '../../pullRequests/usePullRequests';
 import { Button, EmptyNote, SectionTitle, StatusChip, TextLink, Tooltip } from '../../ui';
 import { PrRef, prFromSummary } from '../../ui/PrRef';
 import { ReleaseTiming } from '../../ReleaseTiming';
-import type { ReleaseDuration } from '../../releaseTiming';
+import type { RecordTiming } from '../../releaseTiming';
 
 // Rollout controls (RolloutControls.tsx) sit in the "Rollout starts" and "Rollout completes" stage details, next
 // to the canary chart they act on (2026-09-16: "I want the canary panel to be part of the 'Rollout Starts'
@@ -481,18 +481,18 @@ function StageDetailBody({
 
 /**
  * The selected stage's detail, under the release's timing from glidepath-api (RO-6): total, progressing and waiting on
- * approval, in this environment. `releaseDuration` undefined (not read, or a cloud target) shows no timing row; null
+ * approval, in this environment. `releaseTiming` undefined (not read, or a cloud target) shows no timing row; null
  * says "not recorded".
  */
 export function StageDetail({
-  releaseDuration,
+  releaseTiming,
   ...props
-}: Parameters<typeof StageDetailBody>[0] & { releaseDuration?: ReleaseDuration | null }) {
+}: Parameters<typeof StageDetailBody>[0] & { releaseTiming?: RecordTiming | null }) {
   return (
     <>
-      {releaseDuration !== undefined && (
+      {releaseTiming !== undefined && (
         <div style={{ marginBottom: 8 }}>
-          <ReleaseTiming duration={releaseDuration} />
+          <ReleaseTiming timing={releaseTiming} />
         </div>
       )}
       <StageDetailBody {...props} />

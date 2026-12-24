@@ -19,6 +19,7 @@ import { useNamespaceEvents } from '../deployment/useNamespaceEvents';
 import type { RawPod } from '../deployment/problems';
 import { useReleaseDurations } from '../useReleaseDurations';
 import { timingFor } from '../releaseTiming';
+import { ReleaseTimingNote } from '../ReleaseTiming';
 import { StageDetail } from './deployments/StageDetail';
 import { ARGO_WATCH_POLL_MS, livePollMs, useFastLivePoll, usePageVisible } from '../livePoll';
 import {
@@ -432,6 +433,7 @@ export function DeploymentsTab() {
           <>
             <hr className={classes.dagDivider} />
             <div className={classes.stageDetailInner}>
+              {!env.cloud && <ReleaseTimingNote timings={releaseTimings} />}
               <StageDetail
                 delivery={activeDelivery}
                 selectedKey={selectedStepKey}
@@ -439,7 +441,7 @@ export function DeploymentsTab() {
                 argoOperationMessage={env.argoOperationMessage}
                 argoResources={env.argoResources}
                 targetImageTag={deliveryTag(activeDelivery)}
-                releaseDuration={env.cloud ? undefined : timingFor(releaseTimings, deliveryTag(activeDelivery), env.env, env.cluster)}
+                releaseTiming={env.cloud ? undefined : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster)}
                 env={env}
                 rolloutProgress={rolloutProgress}
                 onSelectStage={setSelectedStepKey}

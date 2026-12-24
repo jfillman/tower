@@ -1,6 +1,7 @@
-// Fleet rollout duration on the Ops Wall (RO-6): p50 and p95 of Argo Rollouts 1.11's `rollout_duration_seconds`
-// histogram, by its `status` label (the only label it has). It is a fleet-wide figure; a single release's own times
-// come from glidepath-api. The series exist only once the rollouts controller's metrics are scraped (RO-2), so
+// Rollout duration on the Ops Wall (RO-6): p50 and p95 of Argo Rollouts 1.11's `rollout_duration_seconds`
+// histogram, by its `status` label (the only label it has). It covers every rollout whose controller the queried
+// Prometheus scrapes (by default the control-plane cluster's only), not one release: a release's own times come from
+// glidepath-api. The series exist only once the rollouts controller's metrics are scraped (RO-2), so
 // "no samples" is a normal state the panel explains, not an error.
 
 export const ROLLOUT_DURATION_METRIC = 'rollout_duration_seconds';
@@ -10,7 +11,11 @@ export interface RolloutDurationQueries {
   p95: string;
 }
 
-/** Quantiles over the completions in the last `windowDays`, one series per status. */
+/**
+ * Quantiles over the completions in the last `windowDays`, one series per status. increase() needs a series to exist
+ * before it grows, so the first completion of each status after a controller restart is not counted: an empty answer
+ * does not mean no rollout finished.
+ */
 export function rolloutDurationQueries(windowDays: number): RolloutDurationQueries {
   const q = (phi: number) =>
     `histogram_quantile(${phi}, sum by (le, status) (increase(${ROLLOUT_DURATION_METRIC}_bucket[${windowDays}d])))`;

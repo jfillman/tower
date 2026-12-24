@@ -1,38 +1,57 @@
 import { useEffect, useState } from 'react';
 import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
+import { pageHidden } from './livePoll';
 import { parseReleaseTimings, type ReleaseTimingEntry } from './releaseTiming';
 
 // A running rollout's timing changes; a finished one's does not.
 const POLL_MS = 60_000;
 
+export interface ReleaseDurations {
+  /** Undefined until read, and while the backend does not serve the route. */
+  entries?: ReleaseTimingEntry[];
+  /** Epoch ms of the last successful read. */
+  updatedAt?: number;
+  /** Why the last read failed; `entries` then holds the last answer, if there was one. */
+  error?: string;
+}
+
 /**
  * The app's release timings (RO-6): glidepath-api's release records, through the Tower backend's /release-timing. Not
- * the committed release records: those exist for Flight releases only, and timing is per environment. Undefined until
- * read, and while the backend does not serve the route: no timing is shown rather than a wrong one. A failed re-read
- * keeps the last answer.
+ * the committed release records: those exist for Flight releases only, and timing is per environment. A backend without
+ * the route is not an error: no timing is shown. A failed read is one (ReleaseTimingNote says it), and keeps the last
+ * answer.
  */
-export function useReleaseDurations(appName: string | undefined): ReleaseTimingEntry[] | undefined {
+export function useReleaseDurations(appName: string | undefined): ReleaseDurations {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
-  const [timings, setTimings] = useState<ReleaseTimingEntry[] | undefined>(undefined);
+  const [timings, setTimings] = useState<ReleaseDurations>({});
   useEffect(() => {
-    setTimings(undefined);
+    setTimings({});
     if (!appName) return undefined;
     const query = new URLSearchParams({ appName }).toString();
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let loaded = false;
     async function read() {
+      if (pageHidden() && loaded) {
+        timer = setTimeout(read, POLL_MS);
+        return;
+      }
       try {
         const baseUrl = await discoveryApi.getBaseUrl('glidepath');
         const res = await fetchApi.fetch(`${baseUrl}/release-timing?${query}`);
-        // A backend without the route: asking again will not help.
-        if (res.status === 404) return;
-        if (res.ok) {
-          const parsed = parseReleaseTimings(await res.json());
-          if (!cancelled && parsed) setTimings(parsed);
+        if (res.status === 404) {
+          // A backend without the route: asking again will not help.
+          if (!cancelled) setTimings({});
+          return;
         }
-      } catch {
-        // No timing rather than a wrong one.
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const entries = parseReleaseTimings(await res.json());
+        if (!entries) throw new Error('unexpected answer');
+        loaded = true;
+        if (!cancelled) setTimings({ entries, updatedAt: Date.now() });
+      } catch (e) {
+        if (!cancelled) setTimings(prev => ({ ...prev, error: e instanceof Error ? e.message : String(e) }));
       }
       if (!cancelled) timer = setTimeout(read, POLL_MS);
     }
