@@ -218,6 +218,22 @@ for that tag at the same commit is linked, not recreated. The link reaches the r
   production cluster's Prometheus. "SLO burn read during the bake" stays a to-do until Tower reads it. Display only;
   Autoland is not available yet.
 
+## Release timing
+
+A release record row and the Deployments stage detail show how long the rollout took: **Total** (start to finish),
+**Progressing** (total minus manual pause) and **Waiting on approval** (manual pause), plus the rollout's completion
+status. A release has one timing per environment: the row shows the furthest Flight environment it reached, the open
+record shows each environment, and the stage detail shows the selected one.
+
+The values are glidepath-api's `duration` on its release records (Argo Rollouts 1.11's `status.duration`); Tower does
+not measure anything itself. With no duration there (an older controller, or a record already swept) Tower shows
+"not recorded", never zero. Tower reads them through the backend's `GET /release-timing?appName=`, which answers
+`{ "releases": [...] }` with the records of glidepath-api's `GET /v1/apps/{app}/releases` unchanged. A backend without
+that route shows no timing at all.
+
+The Ops Wall's **Rollout duration** panel is separate: fleet-wide p50 and p95 of `rollout_duration_seconds` by status,
+from Prometheus (the same source as DORA). It says so when the query fails or the metric has no samples.
+
 ## Where it lives, and what runs on its own
 
 ![Where a release's data lives: Tower talks only to Backstage's backend, which commits the draft to the app repo and publishes GitHub Releases there, opens record and outcome PRs and sets sign-off statuses in gitops-app, opens the release-mode PR in gitops-cluster-dev-tenants, reads outcomes from Glidepath's release-tracking ConfigMaps on the dev cluster, and announces releases through Backstage notifications](diagrams/02-where-it-lives.png)
@@ -247,6 +263,7 @@ Routes (all under `/api/glidepath`, Backstage's backend):
 | Route | Permission |
 |---|---|
 | `GET /release-records`, `GET /release-record` | signed in |
+| `GET /release-timing` | signed in |
 | `GET /release-draft`, `POST /release-draft` | `tower.release-record.edit` to save (owners) |
 | `GET /release-mode`, `POST /release-mode` | `tower.release.mode` to change (admins only) |
 | `GET /release-signoff`, `GET /release-planned`, `GET /release-calendar` | signed in |

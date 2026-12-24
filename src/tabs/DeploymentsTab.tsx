@@ -17,6 +17,8 @@ import { ArgoCommandPanel } from './deployments/ArgoCommandPanel';
 import { TroubleshootBanner } from './deployments/TroubleshootBanner';
 import { useNamespaceEvents } from '../deployment/useNamespaceEvents';
 import type { RawPod } from '../deployment/problems';
+import { useReleaseDurations } from '../useReleaseDurations';
+import { timingFor } from '../releaseTiming';
 import { StageDetail } from './deployments/StageDetail';
 import { ARGO_WATCH_POLL_MS, livePollMs, useFastLivePoll, usePageVisible } from '../livePoll';
 import {
@@ -107,6 +109,7 @@ export function DeploymentsTab() {
   const [moving, setMoving] = useState(false);
   const { environments, loading, error, appName, gitopsPrs, pipelineOrder, deployHistory, provenanceByImage, refresh } =
     useReleaseContext({ argoPollMs: livePollMs(visible, moving, ARGO_WATCH_POLL_MS) });
+  const releaseTimings = useReleaseDurations(appName);
 
   const cdEnvs = useMemo(() => environments.filter(e => !isPreviewEnvName(e.env)), [environments]);
 
@@ -436,6 +439,7 @@ export function DeploymentsTab() {
                 argoOperationMessage={env.argoOperationMessage}
                 argoResources={env.argoResources}
                 targetImageTag={deliveryTag(activeDelivery)}
+                releaseDuration={env.cloud ? undefined : timingFor(releaseTimings, deliveryTag(activeDelivery), env.env, env.cluster)}
                 env={env}
                 rolloutProgress={rolloutProgress}
                 onSelectStage={setSelectedStepKey}

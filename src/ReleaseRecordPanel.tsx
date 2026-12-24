@@ -4,6 +4,7 @@ import type { Theme } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens, type HangarTokens } from './brand/tokens';
 import { StatusChip, TextLink, Tooltip } from './ui';
 import { ReleaseRecordList } from './ReleaseRecordList';
+import { useReleaseDurations } from './useReleaseDurations';
 import { ReleaseRecordDetail } from './ReleaseRecordDetail';
 import { ReleaseRecordCompare } from './ReleaseRecordCompare';
 import { NextReleaseCard } from './NextReleaseCard';
@@ -79,6 +80,7 @@ export function ReleaseRecordPanel({
     const byTag = new Map((names?.index ?? []).map(e => [e.imageTag, e]));
     return liveRecords.map(r => withRecordedEvidence(r, byTag.get(r.imageTag)));
   }, [liveRecords, names]);
+  const timings = useReleaseDurations(appName);
   // The PRs agents opened through Clearance on the repos these records' PRs live in (mounts.tsx), for the marks.
   const marks = useRepoMarks(useMemo(() => records.flatMap(r => r.pullRequests.map(pr => repoSlugOfUrl(pr.url))), [records]));
   const [ownOpenId, setOwnOpenId] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export function ReleaseRecordPanel({
         {picker}
         <ReleaseRecordDetail
         record={open}
+        timings={timings}
         name={names?.byTag.get(open.imageTag)}
         allNames={names?.byTag}
         signoffEnv={signoffEnv}
@@ -167,6 +170,7 @@ export function ReleaseRecordPanel({
         names={names?.byTag}
         flightEnvs={flightEnvs}
         marks={marks}
+        timings={timings}
         onChangelog={names ? onChangelog : undefined}
         onOpen={setOpenId}
       />

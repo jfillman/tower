@@ -159,6 +159,8 @@ Tower service right now, and what needs a human.
 - **Deployments**: Glidepath release records for upper environments, deploy pipelines for ground and cloud targets,
   Rollouts with nothing behind them; releases waiting for approval; what landed in the window.
 - **DORA** (see [installation](installation.md#dora-metrics-source-ops-wall)) and the notifications feed.
+- **Rollout duration**: fleet p50 and p95 of `rollout_duration_seconds` by status over the DORA window, from the DORA
+  panel's Prometheus. It needs the Argo Rollouts 1.11 controller's metrics to be scraped.
 - **Release calendar**: every app's next release by tree name, its target date (late ones marked), owner, note
   count, what is on its way to production, and how its last release ended. From the backend's `/release-calendar`
   (`useReleaseCalendar` in `src/releaseFlow.ts`).

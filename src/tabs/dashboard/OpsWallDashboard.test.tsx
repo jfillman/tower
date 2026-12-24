@@ -124,6 +124,9 @@ jest.mock('../../fleet/useFleetPipelineHistory', () => ({
   useFleetPipelineHistory: () => ({ loading: false, failures: 0, updatedAt: Date.now(), intervalMs: 120000, data: [] }),
 }));
 jest.mock('../../fleet/useDoraMetrics', () => ({ useDoraMetrics: () => dora }));
+jest.mock('../../fleet/useRolloutDurations', () => ({
+  useRolloutDurations: () => ({ data: [], failures: 0, loading: false, intervalMs: 1, sourceLabel: 'prometheus on hub' }),
+}));
 jest.mock('../../provisioning/useProvisioning', () => ({ useProvisioning: () => ({ items: [], loading: false }) }));
 
 const renderWall = (fit = false) =>

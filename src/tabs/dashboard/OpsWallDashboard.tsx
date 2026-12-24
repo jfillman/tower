@@ -9,6 +9,7 @@ import { useHangarTokens, type HangarTokens } from '../../brand/tokens';
 import { DEFAULT_DORA_WINDOW, DORA_WINDOWS, isDoraWindow } from '../../fleet/dora';
 import { buildOpsWallModel, type ProvisioningSignal, type TowerHref } from '../../fleet/opsWallModel';
 import { useDoraMetrics } from '../../fleet/useDoraMetrics';
+import { useRolloutDurations } from '../../fleet/useRolloutDurations';
 import { useFleetPipelineRuns } from '../../fleet/useFleetPipelineRuns';
 import { useFleetPipelineHistory } from '../../fleet/useFleetPipelineHistory';
 import { formatCategories, parseCategories, type PipelineCategory } from '../../fleet/pipelineHistory';
@@ -32,6 +33,7 @@ import {
   FitContext,
   PipelinesPanel,
   ReleaseCalendarPanel,
+  RolloutDurationPanel,
 } from './opswall/panels';
 import { useOpsStyles } from './opswall/styles';
 import { FilterChips, FilterSelect, TabSkeleton } from '../../ui';
@@ -174,6 +176,7 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
   const records = useFleetReleaseRecords();
   const events = useFleetReleaseEvents();
   const dora = useDoraMetrics(doraWindow, appFilter ? [...appFilter] : undefined);
+  const rolloutDurations = useRolloutDurations(doraWindow);
   const notificationsApi = useApi(notificationsApiRef);
   const fetchActivity = useCallback(
     () =>
@@ -441,6 +444,17 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
         onWindow={d => setParam('dora', d === DEFAULT_DORA_WINDOW ? undefined : String(d))}
       />
     ),
+    rolloutDuration: (
+      <RolloutDurationPanel
+        key="rollout-duration"
+        rows={rolloutDurations.data}
+        error={rolloutDurations.error}
+        loading={rolloutDurations.loading}
+        stale={rolloutDurations.data ? staleNote(rolloutDurations, now) : undefined}
+        sourceLabel={rolloutDurations.sourceLabel}
+        windowDays={doraWindow}
+      />
+    ),
     releases: (
       <ReleaseCalendarPanel
         key="releases"
@@ -466,14 +480,14 @@ export function OpsWallDashboard({ fit = false }: DashboardProps) {
   const n = columnCount(width);
   let columns: ReactNode[][];
   if (n === 3) {
-    columns = [[panels.attention, panels.activity], [panels.pipelines], [panels.deployments, panels.releases, panels.dora]];
+    columns = [[panels.attention, panels.activity], [panels.pipelines], [panels.deployments, panels.releases, panels.dora, panels.rolloutDuration]];
   } else if (n === 2) {
     columns = [
       [panels.attention, panels.pipelines, panels.activity],
-      [panels.deployments, panels.releases, panels.dora],
+      [panels.deployments, panels.releases, panels.dora, panels.rolloutDuration],
     ];
   } else {
-    columns = [[panels.attention, panels.pipelines, panels.deployments, panels.releases, panels.dora, panels.activity]];
+    columns = [[panels.attention, panels.pipelines, panels.deployments, panels.releases, panels.dora, panels.rolloutDuration, panels.activity]];
   }
 
   return (

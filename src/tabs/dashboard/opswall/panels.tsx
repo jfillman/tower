@@ -21,6 +21,7 @@ import type {
   TowerHref,
   WindowStats,
 } from '../../../fleet/opsWallModel';
+import type { RolloutDurationRow } from '../../../fleet/rolloutDuration';
 import { CATEGORY_LABEL, PIPELINE_CATEGORIES, type PipelineCategory } from '../../../fleet/pipelineHistory';
 import { BAND_LABEL, bandColor, fmtAge, fmtSeconds, severityColor, useOpsStyles } from './styles';
 import { FilterChip, FilterGroup, StatusChip, type StatusTone, Tooltip } from '../../../ui';
@@ -674,6 +675,80 @@ export function DoraPanel({
 
   return (
     <OpsPanel id="ops-dora" title={`DORA · last ${windowDays} days`} meta={controls} stale={stale} shrink={0}>
+      {body}
+    </OpsPanel>
+  );
+}
+
+// ---- Rollout duration (RO-6)
+
+/**
+ * Fleet p50/p95 of Argo Rollouts' rollout_duration_seconds by status. Three states besides the numbers: still loading,
+ * unavailable (the query failed), and no samples (the controller's metrics are not scraped yet, or no rollout finished
+ * in the window); none of them shows a zero.
+ */
+export function RolloutDurationPanel({
+  rows,
+  error,
+  loading,
+  stale,
+  sourceLabel,
+  windowDays,
+}: {
+  rows?: RolloutDurationRow[];
+  error?: string;
+  loading: boolean;
+  stale?: string;
+  sourceLabel: string;
+  windowDays: number;
+}) {
+  const { c } = useKit();
+  let body: ReactNode;
+  if (!rows && error) {
+    body = (
+      <Empty>
+        Rollout durations are unavailable: {sourceLabel} did not answer ({error}).
+      </Empty>
+    );
+  } else if (!rows) {
+    body = <Empty>{loading ? 'Loading rollout durations…' : 'No rollout duration data.'}</Empty>;
+  } else if (rows.length === 0) {
+    body = (
+      <Empty>
+        No rollout_duration_seconds samples on {sourceLabel}: the Argo Rollouts 1.11 controller's metrics are not scraped
+        yet, or no rollout finished in the last {windowDays} days.
+      </Empty>
+    );
+  } else {
+    body = (
+      <>
+        <table className={c.table}>
+          <thead>
+            <tr>
+              <th className={c.th}>Status</th>
+              <th className={c.th}>p50</th>
+              <th className={c.th}>p95</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.status}>
+                <td className={c.td}>{r.status}</td>
+                <td className={c.td}>{fmtSeconds(r.p50Seconds)}</td>
+                <td className={c.td}>{fmtSeconds(r.p95Seconds)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className={c.doraNote}>
+          Whole-fleet rollout times by outcome, from the Argo Rollouts controller. One release's own times are on its
+          release record. Source: {sourceLabel}.
+        </div>
+      </>
+    );
+  }
+  return (
+    <OpsPanel id="ops-rollout-duration" title={`Rollout duration · last ${windowDays} days`} stale={stale} shrink={0}>
       {body}
     </OpsPanel>
   );
