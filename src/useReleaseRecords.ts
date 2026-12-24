@@ -18,6 +18,7 @@ import {
   type WorkloadDetail,
 } from './types';
 import { findPromotion, findReleaseTestRun, isSignedAndAttested, promotionOf, type TestRunEvidence } from './supplyChain';
+import type { ReleaseDuration } from './releaseTiming';
 
 // The Release Record - HANDOFF-tower-release-record.md's design, Phase 1
 // ("read-only, no new infra"). That handoff sketched a ReleaseRecord shape
@@ -147,6 +148,11 @@ export interface ReleaseRecord {
   testEvidence?: TestEvidence;
   /** The itsm change request, frozen at sealing or read live from the release-tracking record. */
   changeRequest?: ChangeRequestRef;
+  /**
+   * How long the release took, from glidepath-api's release record (RO-6). null: glidepath-api has none (before Argo
+   * Rollouts 1.11); undefined: not read yet. Shown by ReleaseTiming; never computed in Tower.
+   */
+  duration?: ReleaseDuration | null;
   /** The flow that built this image, from the release-tracking record's promotion lineage; absent when unknown. */
   origin?: { chainId: string; chainSlug?: string; traceId?: string };
   /** The image's promotion to Flight (glidepath ADR-0029), frozen at sealing or read live from its provenance. */
@@ -466,6 +472,7 @@ export function withRecordedEvidence(
         origin?: { chainId: string; chainSlug?: string; traceId?: string };
         testEvidence?: TestEvidence;
         promotion?: FlightPromotion;
+        duration?: ReleaseDuration | null;
       }
     | undefined,
 ): ReleaseRecord {
@@ -476,6 +483,7 @@ export function withRecordedEvidence(
   if (recorded.signoffs !== undefined) out = { ...out, signoffs: recorded.signoffs };
   if (recorded.changeRequest) out = { ...out, changeRequest: recorded.changeRequest };
   if (recorded.origin) out = { ...out, origin: recorded.origin };
+  if (recorded.duration !== undefined) out = { ...out, duration: recorded.duration };
   if (recorded.testEvidence) out = { ...out, testEvidence: recorded.testEvidence };
   if (recorded.promotion) out = { ...out, flightPromotion: recorded.promotion };
   if (recorded.outcome) {

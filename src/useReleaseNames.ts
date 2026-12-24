@@ -3,6 +3,7 @@ import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api
 import { assignReleaseNames, releaseNameFor } from './releaseNames';
 import type { ReleaseRecord } from './useReleaseRecords';
 import type { ChangeRequestRef, FlightPromotion, ReleaseRecordDoc, TestEvidence } from './useReleaseRecordPersistence';
+import type { ReleaseDuration } from './releaseTiming';
 import type { RecordOutcome, ReleaseDraft } from './releaseFlow';
 
 // One committed Release Record, as the backend's /release-records listing returns it.
@@ -21,6 +22,8 @@ export interface ReleaseRecordIndexEntry {
   /** The check ride frozen at sealing (phase 4): the evidence the qa gate verified, kept past the registry. */
   testEvidence?: TestEvidence;
   promotion?: FlightPromotion;
+  /** glidepath-api's timing for the release (RO-6); null when it has none (before Argo Rollouts 1.11). */
+  duration?: ReleaseDuration | null;
   summary?: string;
   notes?: ReleaseDraft['notes'];
   knownIssues?: string[];
