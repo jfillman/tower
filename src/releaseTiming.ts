@@ -154,6 +154,17 @@ const sameTarget = (e: ReleaseTimingEntry, env: string, cluster: string | undefi
 const hasStarted = (e: ReleaseTimingEntry) => startOf(e.duration) !== undefined || STARTED_STATES.has(e.state ?? '');
 
 /**
+ * Whether `e` ran after `record`. By start time when both have one: an older PR can merge after a newer one, and is then
+ * the one rolling out. Else by when their PRs opened.
+ */
+function ranAfter(e: ReleaseTimingEntry, record: ReleaseTimingEntry): boolean {
+  const a = startOf(e.duration);
+  const b = startOf(record.duration);
+  if (a !== undefined && b !== undefined) return a > b;
+  return Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt;
+}
+
+/**
  * The timing of one image in one environment. An image can have several records there (it was rolled back to, or
  * released again). `pick` says which one counts:
  *   started  how long the image took: its newest record that started. A newer one that never ran (its PR open, just
@@ -178,9 +189,7 @@ export function timingFor(
   const record = (pick === 'started' ? started : undefined) ?? records[0];
   if (!record) return null;
   // glidepath marks a replaced release superseded, except one in sync-failed: that one keeps its state for good.
-  const replaced = entries.some(
-    e => sameTarget(e, record.env, record.cluster) && Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt && hasStarted(e),
-  );
+  const replaced = entries.some(e => sameTarget(e, record.env, record.cluster) && hasStarted(e) && ranAfter(e, record));
   return { ...record, replaced };
 }
 

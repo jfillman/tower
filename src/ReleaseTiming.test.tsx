@@ -207,7 +207,8 @@ describe('timing per environment', () => {
     const view = (...newer: unknown[]) =>
       releaseTiming(timingFor(parseReleaseTimings({ releases: [stuck, ...newer] }), a, 'prod', 'c1'));
     expect(view().inProgress).toBe(true);
-    expect(view(record('prod', running, '2026-12-02T09:00:00Z', 'progressing', '1.1.2-bbb'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
+    const later = { ...running, startedAt: '2099-01-01T00:00:00Z' };
+    expect(view(record('prod', later, '2026-12-02T09:00:00Z', 'progressing', '1.1.2-bbb'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
     // Started, though its controller reports no duration.
     expect(view(record('prod', null, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb')).inProgress).toBe(false);
     // Not replaced by one that has not started, is older, or went somewhere else.
@@ -216,6 +217,19 @@ describe('timing per environment', () => {
     expect(view(record('qa', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb')).inProgress).toBe(true);
     const elsewhere = record('prod', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb');
     expect(view({ ...elsewhere, data: { ...elsewhere.data, cluster: 'c2' } }).inProgress).toBe(true);
+  });
+
+  it('does not call a release replaced when its older PR merged after a newer one', () => {
+    const x = '1.1.1-e9080a0';
+    const y = '1.1.2-bbb';
+    const entries = parseReleaseTimings({
+      releases: [
+        record('prod', { ...running, startedAt: '2026-12-01T11:00:00Z' }, '2026-12-01T09:00:00Z', 'progressing', x),
+        record('prod', { ...running, startedAt: '2026-12-01T10:05:00Z' }, '2026-12-01T10:00:00Z', 'sync-failed', y),
+      ],
+    });
+    expect(releaseTiming(timingFor(entries, x, 'prod', 'c1'))).toMatchObject({ inProgress: true, endedAs: undefined });
+    expect(releaseTiming(timingFor(entries, y, 'prod', 'c1'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
   });
 
   it('times the furthest Flight environment the release reached', () => {
