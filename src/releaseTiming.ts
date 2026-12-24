@@ -18,21 +18,28 @@ export interface RecordTiming {
   /** The state glidepath keeps on the record (its docs/admin/release-state.md); undefined when it sent none. */
   state?: string;
   duration: ReleaseDuration | null;
+  /** A newer release to the same environment and cluster has started, so this one is over whatever its state says. */
+  replaced?: boolean;
 }
 
 // glidepath's terminal states (the relay's reducer.go). A release replaced mid-rollout ends here without a finishedAt:
 // the Rollout's later facts belong to the release that replaced it.
 const ENDED_STATES = new Set(['healthy', 'aborted', 'degraded', 'superseded', 'rolled-back', 'closed']);
 
-// States of a record whose rollout has not started: its PR is open, merged or closed unmerged, or Argo CD could not
-// apply it.
-const NOT_STARTED_STATES = new Set(['proposed', 'merged', 'closed', 'sync-failed']);
+// States of a record whose rollout has not started: its PR is open, merged or closed unmerged. Not sync-failed: a
+// release can reach that from progressing too.
+const NOT_STARTED_STATES = new Set(['proposed', 'merged', 'closed']);
+
+// States only a release whose rollout reported something can have.
+const STARTED_STATES = new Set(['progressing', 'healthy', 'aborted', 'degraded', 'superseded', 'rolled-back']);
 
 export interface ReleaseTimingView {
-  /** False when there is no start to measure from: show "not started" or "not recorded", never a time. */
+  /** False when there is no start to measure from: show why ("not started", "sync failed", "not recorded"), never a time. */
   recorded: boolean;
   /** With `recorded` false: the release's rollout has not started, so there is nothing to record yet. */
   notStarted: boolean;
+  /** With `recorded` false: Argo CD's sync of the release failed. The record does not say whether its rollout started. */
+  syncFailed: boolean;
   /** Seconds from start to finish; undefined without a finish. */
   totalSeconds?: number;
   /** Total minus manual pause; undefined without a finish. */
@@ -41,7 +48,7 @@ export interface ReleaseTimingView {
   waitingSeconds?: number;
   inProgress: boolean;
   completionStatus?: string;
-  /** The record's state, when it ended the release and the controller reported no finish. */
+  /** How the release ended when the controller reported no finish: the record's state, or "replaced". */
   endedAs?: string;
 }
 
@@ -50,13 +57,18 @@ function startOf(duration: ReleaseDuration | null | undefined): number | undefin
   return Number.isNaN(started) ? undefined : started;
 }
 
-/** The timing to show for a record; one with no start has no times ("not started" or "not recorded"), never zero. */
+/** The timing to show for a record; one with no start has no times, never zero. */
 export function releaseTiming(timing: RecordTiming | null | undefined): ReleaseTimingView {
   const duration = timing?.duration;
   const state = timing?.state ?? '';
   const started = startOf(duration);
   if (!duration || started === undefined) {
-    return { recorded: false, notStarted: NOT_STARTED_STATES.has(state), inProgress: false };
+    return {
+      recorded: false,
+      notStarted: NOT_STARTED_STATES.has(state),
+      syncFailed: state === 'sync-failed',
+      inProgress: false,
+    };
   }
   const finished = duration.finishedAt ? Date.parse(duration.finishedAt) : NaN;
   const done = !Number.isNaN(finished);
@@ -66,16 +78,20 @@ export function releaseTiming(timing: RecordTiming | null | undefined): ReleaseT
   const waitingSeconds = duration.manualPauseSeconds ?? (done ? 0 : undefined);
   const progressingSeconds =
     totalSeconds !== undefined && waitingSeconds !== undefined ? Math.max(0, totalSeconds - waitingSeconds) : undefined;
+  let endedAs: string | undefined;
+  if (!done && ENDED_STATES.has(state)) endedAs = state;
+  else if (!done && timing?.replaced) endedAs = 'replaced';
   return {
     recorded: true,
     notStarted: false,
+    syncFailed: false,
     totalSeconds,
     progressingSeconds,
     waitingSeconds,
     // finishedAt is the end, not completionStatus: a rollback has its status while it is still rolling out.
-    inProgress: !done && !ENDED_STATES.has(state),
+    inProgress: !done && !endedAs,
     completionStatus: duration.completionStatus ?? undefined,
-    endedAs: !done && ENDED_STATES.has(state) ? state : undefined,
+    endedAs,
   };
 }
 
@@ -132,29 +148,40 @@ export function parseReleaseTimings(body: unknown): ReleaseTimingEntry[] | undef
   });
 }
 
+const sameTarget = (e: ReleaseTimingEntry, env: string, cluster: string | undefined) =>
+  e.env.toLowerCase() === env.toLowerCase() && (!cluster || !e.cluster || e.cluster === cluster);
+
+const hasStarted = (e: ReleaseTimingEntry) => startOf(e.duration) !== undefined || STARTED_STATES.has(e.state ?? '');
+
 /**
- * The timing of one image in one environment: its newest record there that started. A newer record that never ran (its
- * PR open, just merged or closed) does not hide the earlier run's times. With none started, a record that ran
- * unrecorded comes before one that has not run. undefined: the records are not read, so show nothing. null: they are,
- * and there is none for it.
+ * The timing of one image in one environment. An image can have several records there (it was rolled back to, or
+ * released again). `pick` says which one counts:
+ *   started  how long the image took: its newest record that started. A newer one that never ran (its PR open, just
+ *            merged or closed) does not hide the earlier run. With none started, a record that ran unrecorded comes
+ *            before one that has not run.
+ *   newest   the delivery in flight: its newest record whatever its state, so an earlier run is not shown as this one.
+ * undefined: the records are not read, so show nothing. null: they are, and there is none for it.
  */
 export function timingFor(
   entries: ReleaseTimingEntry[] | undefined,
   tag: string | undefined,
   env: string | undefined,
   cluster?: string,
+  pick: 'started' | 'newest' = 'started',
 ): RecordTiming | null | undefined {
   if (!entries || !tag || !env) return undefined;
   const records = entries
-    .filter(e => e.imageTag === tag && e.env.toLowerCase() === env.toLowerCase())
-    .filter(e => !cluster || !e.cluster || e.cluster === cluster)
+    .filter(e => e.imageTag === tag && sameTarget(e, env, cluster))
     .sort((a, b) => b.prCreatedAt.localeCompare(a.prCreatedAt));
-  return (
-    records.find(e => startOf(e.duration) !== undefined) ??
-    records.find(e => !NOT_STARTED_STATES.has(e.state ?? '')) ??
-    records[0] ??
-    null
+  const started =
+    records.find(e => startOf(e.duration) !== undefined) ?? records.find(e => !NOT_STARTED_STATES.has(e.state ?? ''));
+  const record = (pick === 'started' ? started : undefined) ?? records[0];
+  if (!record) return null;
+  // glidepath marks a replaced release superseded, except one in sync-failed: that one keeps its state for good.
+  const replaced = entries.some(
+    e => sameTarget(e, record.env, record.cluster) && Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt && hasStarted(e),
   );
+  return { ...record, replaced };
 }
 
 /** The deployment a release's list row times: the furthest Flight environment it reached, else its last one. */

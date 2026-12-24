@@ -30,20 +30,26 @@ function waitingPart(seconds: number | undefined, inProgress: boolean, ended: bo
 /**
  * A release's total, progressing and waiting-on-approval times as status chips (they say what state the release's time
  * is in; nothing here is clickable). Blue while the rollout runs, neutral once it is over. Waiting is never amber: the
- * record does not say whether a pause is going on now. A release without a start says "not started" or "not recorded",
- * never "0s". `timing` undefined means not read: nothing is shown.
+ * record does not say whether a pause is going on now. A release without a start says "not started", "sync failed" or
+ * "not recorded", never "0s". `timing` undefined means not read: nothing is shown.
  */
 export function ReleaseTiming({ timing }: { timing: RecordTiming | null | undefined }) {
   if (timing === undefined) return null;
   const v = releaseTiming(timing);
   if (!v.recorded) {
-    return v.notStarted ? (
-      <Tooltip title="This release's rollout has not started here, so there is no time to show.">
-        <StatusChip tone="neutral">Timing: not started</StatusChip>
-      </Tooltip>
-    ) : (
-      <Tooltip title="glidepath-api has recorded no timing for this release here. Releases from before Argo Rollouts 1.11 have none.">
-        <StatusChip tone="neutral">Timing not recorded</StatusChip>
+    let text = 'Timing not recorded';
+    let hint =
+      'glidepath-api has recorded no timing for this release here. Releases from before Argo Rollouts 1.11 have none.';
+    if (v.notStarted) {
+      text = 'Timing: not started';
+      hint = "This release's rollout has not started here, so there is no time to show.";
+    } else if (v.syncFailed) {
+      text = 'Timing not known: sync failed';
+      hint = "Argo CD's sync of this release failed, and no timing is known for it.";
+    }
+    return (
+      <Tooltip title={hint}>
+        <StatusChip tone="neutral">{text}</StatusChip>
       </Tooltip>
     );
   }

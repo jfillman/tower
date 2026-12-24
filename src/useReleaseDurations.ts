@@ -7,7 +7,7 @@ import { parseReleaseTimings, type ReleaseTimingEntry } from './releaseTiming';
 const POLL_MS = 60_000;
 
 export interface ReleaseDurations {
-  /** Undefined until read, and while the backend does not serve the route. */
+  /** Undefined until read, and after a 404 (no such route, or an app glidepath-api does not know). */
   entries?: ReleaseTimingEntry[];
   /** Epoch ms of the last successful read. */
   updatedAt?: number;
@@ -17,9 +17,9 @@ export interface ReleaseDurations {
 
 /**
  * The app's release timings (RO-6): glidepath-api's release records, through the Tower backend's /release-timing. Not
- * the committed release records: those exist for Flight releases only, and timing is per environment. A backend without
- * the route is not an error: no timing is shown. A failed read is one (ReleaseTimingNote says it), and keeps the last
- * answer.
+ * the committed release records: those exist for Flight releases only, and timing is per environment. A 404 is not an
+ * error: the backend has no such route, or glidepath-api does not know the app, and no timing is shown. A failed read is
+ * one (ReleaseTimingNote says it), and keeps the last answer.
  */
 export function useReleaseDurations(appName: string | undefined): ReleaseDurations {
   const discoveryApi = useApi(discoveryApiRef);
@@ -41,7 +41,7 @@ export function useReleaseDurations(appName: string | undefined): ReleaseDuratio
         const baseUrl = await discoveryApi.getBaseUrl('glidepath');
         const res = await fetchApi.fetch(`${baseUrl}/release-timing?${query}`);
         if (res.status === 404) {
-          // A backend without the route: asking again will not help.
+          // No such route, or an app glidepath-api does not know: asking again will not help.
           if (!cancelled) setTimings({});
           return;
         }

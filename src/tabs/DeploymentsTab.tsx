@@ -323,6 +323,11 @@ export function DeploymentsTab() {
 
   const rolloutProgress = env.workload?.kind === 'Rollout' ? env.workload.canaryProgress : undefined;
   const activeDelivery = delivery.current ?? delivery.previous;
+  // In flight, the newest record is this delivery's own: rolling back to an image must not show its earlier run.
+  const releaseTiming =
+    env.cloud || !activeDelivery
+      ? undefined
+      : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster, delivery.current ? 'newest' : 'started');
   // Live vs. incoming, kept separate for the command panel (2026-09-24). While a
   // delivery is in flight the image that's LIVE is the one the previous
   // delivery put there (its release PR/commit's own tag - not env.image, which
@@ -441,7 +446,7 @@ export function DeploymentsTab() {
                 argoOperationMessage={env.argoOperationMessage}
                 argoResources={env.argoResources}
                 targetImageTag={deliveryTag(activeDelivery)}
-                releaseTiming={env.cloud ? undefined : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster)}
+                releaseTiming={releaseTiming}
                 env={env}
                 rolloutProgress={rolloutProgress}
                 onSelectStage={setSelectedStepKey}

@@ -232,18 +232,21 @@ not measure anything itself. What it says when a time is missing:
 |---|---|
 | Finished, no manual pause reported | Waiting `0s`, progressing equal to the total: the controller reports a pause total only when there was a pause |
 | Still running | Total and progressing `running`. Waiting is `known once a pause ends`, or the ended pauses' time `so far`: a pause is added when it ends |
-| Replaced, rolled back or closed before the controller reported a finish | `no finish recorded`, with the record's state; never "running" |
-| Has not started here (its PR is open, just merged or closed, or the sync failed) | `Timing: not started` |
+| Replaced, rolled back or closed before the controller reported a finish | `no finish recorded`, with the record's state (or `replaced`); never "running" |
+| Has not started here (its PR is open, just merged or closed) | `Timing: not started` |
+| Argo CD's sync failed and no timing is known | `Timing not known: sync failed`: the record does not say whether the rollout started |
 | Ran with no duration (an older controller), or its record was already swept | `Timing not recorded`, never zero |
 
-A rollout is over when it has a finish time or its record's state says so, not when it has a completion status: a
-rollback has its status while it still runs. When an image has several records in one environment, the newest one that
-started is shown. Cloud environments have no Rollout, so no timing.
+A rollout is over when it has a finish time, its record's state says so, or a newer release to the same environment and
+cluster has started; not when it has a completion status, which a rollback has while it still runs. When an image has
+several records in one environment, the release record shows the newest one that started. The stage detail of a delivery
+in flight shows the newest one whatever its state, so a rollback to an earlier image says "not started" until it runs,
+not that image's earlier time. Cloud environments have no Rollout, so no timing.
 
 Tower reads the timings through the backend's `GET /release-timing?appName=`, every minute while the page is visible. It
 answers `{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration
-unchanged and only the image, environment, cluster, creation time and state of the rest. A backend without that route
-(404) shows no timing at all. A failed read says "Couldn't load release timing"; if there was an earlier answer it stays,
+unchanged and only the image, environment, cluster, creation time and state of the rest. A 404 (a backend without
+that route, or an app glidepath-api does not know) shows no timing at all. A failed read says "Couldn't load release timing"; if there was an earlier answer it stays,
 marked "Release timing is stale, last read ...".
 
 The Ops Wall's **Rollout duration** panel is separate: p50 and p95 of `rollout_duration_seconds` by status, from

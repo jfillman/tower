@@ -109,6 +109,15 @@ describe('release timing', () => {
     expect(screen.queryByText('Timing not recorded')).toBeNull();
   });
 
+  it('says the sync failed, without claiming the rollout never started', () => {
+    const { container, rerender } = render(<ReleaseTiming timing={timed(null, 'sync-failed')} />);
+    expect(screen.getByText('Timing not known: sync failed')).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(/not started/);
+    // One that did start keeps its times: Argo CD retries, so it is still running.
+    rerender(<ReleaseTiming timing={timed(running, 'sync-failed')} />);
+    expect(screen.getByText('Total running')).toBeTruthy();
+  });
+
   it('is blue only while running, and neutral once finished', () => {
     const { container, rerender } = render(<ReleaseTiming timing={timed(running, 'progressing')} />);
     expect(tones(container)).toEqual(['info', 'info', 'neutral']);
@@ -139,9 +148,9 @@ describe('release timing', () => {
 });
 
 describe('timing per environment', () => {
-  const record = (env: string, duration: unknown, prCreatedAt = '2026-12-01T09:00:00Z', state = 'healthy') => ({
+  const record = (env: string, duration: unknown, prCreatedAt = '2026-12-01T09:00:00Z', state = 'healthy', tag = '1.1.1-e9080a0') => ({
     name: `release-tracking-${env}-${prCreatedAt}`,
-    data: { image: 'ghcr.io/o/bags:1.1.1-e9080a0@sha256:abc', env, cluster: 'c1', prCreatedAt, state },
+    data: { image: `ghcr.io/o/bags:${tag}@sha256:abc`, env, cluster: 'c1', prCreatedAt, state },
     duration,
   });
 
@@ -176,6 +185,37 @@ describe('timing per environment', () => {
       const unrecorded = parseReleaseTimings({ releases: [record('prod', null), record('prod', null, newer, state)] });
       expect(releaseTiming(timingFor(unrecorded, tag, 'prod', 'c1')).notStarted).toBe(false);
     }
+  });
+
+  it('shows a rollback in flight as not started, not as the earlier run of the same image (A, B, back to A)', () => {
+    const a = '1.1.1-e9080a0';
+    const history = [
+      record('prod', full, '2026-12-01T09:00:00Z', 'superseded', a),
+      record('prod', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb'),
+    ];
+    const proposed = parseReleaseTimings({ releases: [...history, record('prod', null, '2026-12-03T09:00:00Z', 'proposed', a)] });
+    expect(releaseTiming(timingFor(proposed, a, 'prod', 'c1', 'newest'))).toMatchObject({ recorded: false, notStarted: true });
+    // The record row still says how long the image took when it ran.
+    expect(releaseTiming(timingFor(proposed, a, 'prod', 'c1')).totalSeconds).toBe(723);
+    const started = parseReleaseTimings({ releases: [...history, record('prod', running, '2026-12-03T09:00:00Z', 'progressing', a)] });
+    expect(releaseTiming(timingFor(started, a, 'prod', 'c1', 'newest')).inProgress).toBe(true);
+  });
+
+  it('takes a sync-failed release as over once a newer one of any image started there', () => {
+    const a = '1.1.1-e9080a0';
+    const stuck = record('prod', running, '2026-12-01T09:00:00Z', 'sync-failed', a);
+    const view = (...newer: unknown[]) =>
+      releaseTiming(timingFor(parseReleaseTimings({ releases: [stuck, ...newer] }), a, 'prod', 'c1'));
+    expect(view().inProgress).toBe(true);
+    expect(view(record('prod', running, '2026-12-02T09:00:00Z', 'progressing', '1.1.2-bbb'))).toMatchObject({ inProgress: false, endedAs: 'replaced' });
+    // Started, though its controller reports no duration.
+    expect(view(record('prod', null, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb')).inProgress).toBe(false);
+    // Not replaced by one that has not started, is older, or went somewhere else.
+    expect(view(record('prod', null, '2026-12-02T09:00:00Z', 'merged', '1.1.2-bbb')).inProgress).toBe(true);
+    expect(view(record('prod', full, '2026-11-30T09:00:00Z', 'healthy', '1.1.0-aaa')).inProgress).toBe(true);
+    expect(view(record('qa', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb')).inProgress).toBe(true);
+    const elsewhere = record('prod', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb');
+    expect(view({ ...elsewhere, data: { ...elsewhere.data, cluster: 'c2' } }).inProgress).toBe(true);
   });
 
   it('times the furthest Flight environment the release reached', () => {
