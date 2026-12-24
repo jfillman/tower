@@ -84,7 +84,7 @@ const hasStarted = (e) => startOf(e.duration) !== void 0 || STARTED_STATES.has(e
 function ranAfter(e, record) {
   const a = startOf(e.duration);
   const b = startOf(record.duration);
-  if (a !== void 0 && b !== void 0) return a > b;
+  if (a !== void 0 && b !== void 0 && a !== b) return a > b;
   return Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt;
 }
 function timingFor(entries, tag, env, cluster, pick = "started") {
