@@ -228,8 +228,8 @@ record shows each environment, and the stage detail shows the selected one.
 The values are glidepath-api's `duration` on its release records (Argo Rollouts 1.11's `status.duration`); Tower does
 not measure anything itself. With no duration there (an older controller, or a record already swept) Tower shows
 "not recorded", never zero. Tower reads them through the backend's `GET /release-timing?appName=`, which answers
-`{ "releases": [...] }` with the records of glidepath-api's `GET /v1/apps/{app}/releases` unchanged. A backend without
-that route shows no timing at all.
+`{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration unchanged and only
+the image, environment, cluster and creation time of the rest. A backend without that route shows no timing at all.
 
 The Ops Wall's **Rollout duration** panel is separate: fleet-wide p50 and p95 of `rollout_duration_seconds` by status,
 from Prometheus (the same source as DORA). It says so when the query fails or the metric has no samples.
