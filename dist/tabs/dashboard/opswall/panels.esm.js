@@ -484,6 +484,57 @@ function DoraPanel({
   }
   return /* @__PURE__ */ jsx(OpsPanel, { id: "ops-dora", title: `DORA \xB7 last ${windowDays} days`, meta: controls, stale, shrink: 0, children: body });
 }
+function RolloutDurationPanel({
+  rows,
+  error,
+  loading,
+  stale,
+  sourceLabel,
+  windowDays
+}) {
+  const { c } = useKit();
+  let body;
+  if (!rows && error) {
+    body = /* @__PURE__ */ jsxs(Empty, { children: [
+      "Rollout durations are unavailable: ",
+      sourceLabel,
+      " did not answer (",
+      error,
+      ")."
+    ] });
+  } else if (!rows) {
+    body = /* @__PURE__ */ jsx(Empty, { children: loading ? "Loading rollout durations\u2026" : "No rollout duration data." });
+  } else if (rows.length === 0) {
+    body = /* @__PURE__ */ jsxs(Empty, { children: [
+      "No rollout durations to show from ",
+      sourceLabel,
+      " for the last ",
+      windowDays,
+      " days. Either the Argo Rollouts 1.11 controller's metrics are not scraped, or too few rollouts finished: the first of each status after a controller restart is not counted."
+    ] });
+  } else {
+    body = /* @__PURE__ */ jsxs(Fragment, { children: [
+      /* @__PURE__ */ jsxs("table", { className: c.table, children: [
+        /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("th", { className: c.th, children: "Status" }),
+          /* @__PURE__ */ jsx("th", { className: c.th, children: "p50" }),
+          /* @__PURE__ */ jsx("th", { className: c.th, children: "p95" })
+        ] }) }),
+        /* @__PURE__ */ jsx("tbody", { children: rows.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("td", { className: c.td, children: r.status }),
+          /* @__PURE__ */ jsx("td", { className: c.td, children: fmtSeconds(r.p50Seconds) }),
+          /* @__PURE__ */ jsx("td", { className: c.td, children: fmtSeconds(r.p95Seconds) })
+        ] }, r.status)) })
+      ] }),
+      /* @__PURE__ */ jsxs("div", { className: c.doraNote, children: [
+        "Rollout times by outcome, only for clusters whose Argo Rollouts metrics reach ",
+        sourceLabel,
+        ". The first rollout of each status after a controller restart is not counted. One release's own times are on its release record."
+      ] })
+    ] });
+  }
+  return /* @__PURE__ */ jsx(OpsPanel, { id: "ops-rollout-duration", title: `Rollout duration \xB7 last ${windowDays} days`, stale, shrink: 0, children: body });
+}
 function ActivityPanel({
   items,
   now,
@@ -557,5 +608,5 @@ function ReleaseCalendarPanel({
   }) });
 }
 
-export { ActivityPanel, AttentionPanel, DeploymentsPanel, DoraPanel, FitContext, Links, OpsPanel, PipelinesPanel, ReleaseCalendarPanel };
+export { ActivityPanel, AttentionPanel, DeploymentsPanel, DoraPanel, FitContext, Links, OpsPanel, PipelinesPanel, ReleaseCalendarPanel, RolloutDurationPanel };
 //# sourceMappingURL=panels.esm.js.map

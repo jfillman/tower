@@ -17,6 +17,9 @@ import { ArgoCommandPanel } from './deployments/ArgoCommandPanel';
 import { TroubleshootBanner } from './deployments/TroubleshootBanner';
 import { useNamespaceEvents } from '../deployment/useNamespaceEvents';
 import type { RawPod } from '../deployment/problems';
+import { useReleaseDurations } from '../useReleaseDurations';
+import { timingFor } from '../releaseTimingData';
+import { ReleaseTimingNote } from '../ReleaseTiming';
 import { StageDetail } from './deployments/StageDetail';
 import { ARGO_WATCH_POLL_MS, livePollMs, useFastLivePoll, usePageVisible } from '../livePoll';
 import {
@@ -107,6 +110,7 @@ export function DeploymentsTab() {
   const [moving, setMoving] = useState(false);
   const { environments, loading, error, appName, gitopsPrs, pipelineOrder, deployHistory, provenanceByImage, refresh } =
     useReleaseContext({ argoPollMs: livePollMs(visible, moving, ARGO_WATCH_POLL_MS) });
+  const releaseTimings = useReleaseDurations(appName);
 
   const cdEnvs = useMemo(() => environments.filter(e => !isPreviewEnvName(e.env)), [environments]);
 
@@ -319,6 +323,11 @@ export function DeploymentsTab() {
 
   const rolloutProgress = env.workload?.kind === 'Rollout' ? env.workload.canaryProgress : undefined;
   const activeDelivery = delivery.current ?? delivery.previous;
+  // In flight, only this delivery's own record counts: rolling back to an image must not show its earlier run.
+  const releaseTiming =
+    env.cloud || !activeDelivery
+      ? undefined
+      : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster, delivery.current && { prUrl: delivery.current.pr?.url });
   // Live vs. incoming, kept separate for the command panel (2026-09-24). While a
   // delivery is in flight the image that's LIVE is the one the previous
   // delivery put there (its release PR/commit's own tag - not env.image, which
@@ -429,6 +438,7 @@ export function DeploymentsTab() {
           <>
             <hr className={classes.dagDivider} />
             <div className={classes.stageDetailInner}>
+              {!env.cloud && <ReleaseTimingNote timings={releaseTimings} />}
               <StageDetail
                 delivery={activeDelivery}
                 selectedKey={selectedStepKey}
@@ -436,6 +446,7 @@ export function DeploymentsTab() {
                 argoOperationMessage={env.argoOperationMessage}
                 argoResources={env.argoResources}
                 targetImageTag={deliveryTag(activeDelivery)}
+                releaseTiming={releaseTiming}
                 env={env}
                 rolloutProgress={rolloutProgress}
                 onSelectStage={setSelectedStepKey}

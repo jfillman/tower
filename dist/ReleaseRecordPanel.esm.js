@@ -1,9 +1,11 @@
-import { jsxs, jsx, Fragment } from 'react/jsx-runtime';
+import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { useMemo, useState } from 'react';
 import { makeStyles } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens } from './brand/tokens.esm.js';
 import { StatusChip, TextLink } from './ui/index.esm.js';
 import { ReleaseRecordList } from './ReleaseRecordList.esm.js';
+import { ReleaseTimingNote } from './ReleaseTiming.esm.js';
+import { useReleaseDurations } from './useReleaseDurations.esm.js';
 import { ReleaseRecordDetail } from './ReleaseRecordDetail.esm.js';
 import { ReleaseRecordCompare } from './ReleaseRecordCompare.esm.js';
 import { NextReleaseCard } from './NextReleaseCard.esm.js';
@@ -44,6 +46,8 @@ function ReleaseRecordPanel({
     const byTag = new Map((names?.index ?? []).map((e) => [e.imageTag, e]));
     return liveRecords.map((r) => withRecordedEvidence(r, byTag.get(r.imageTag)));
   }, [liveRecords, names]);
+  const timings = useReleaseDurations(appName);
+  const timingNote = records.some((r) => r.deployments.some((d) => !d.cloud)) ? /* @__PURE__ */ jsx(ReleaseTimingNote, { timings }) : null;
   const marks = useRepoMarks(useMemo(() => records.flatMap((r) => r.pullRequests.map((pr) => repoSlugOfUrl(pr.url))), [records]));
   const [ownOpenId, setOwnOpenId] = useState(null);
   const openId = controlledOpenId !== void 0 ? controlledOpenId : ownOpenId;
@@ -79,10 +83,12 @@ function ReleaseRecordPanel({
   if (open) {
     return /* @__PURE__ */ jsxs(Fragment, { children: [
       picker,
+      timingNote,
       /* @__PURE__ */ jsx(
         ReleaseRecordDetail,
         {
           record: open,
+          timings: timings.entries,
           name: names?.byTag.get(open.imageTag),
           allNames: names?.byTag,
           signoffEnv,
@@ -112,6 +118,7 @@ function ReleaseRecordPanel({
         children: draftEditor
       }
     ),
+    timingNote,
     /* @__PURE__ */ jsx(
       ReleaseRecordList,
       {
@@ -120,6 +127,7 @@ function ReleaseRecordPanel({
         names: names?.byTag,
         flightEnvs,
         marks,
+        timings: timings.entries,
         onChangelog: names ? onChangelog : void 0,
         onOpen: setOpenId
       }

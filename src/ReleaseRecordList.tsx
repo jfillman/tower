@@ -9,6 +9,8 @@ import { NicknameChip } from './tabs/deployments/ImageTagPill';
 import { outcomeChip } from './ReleaseOutcome';
 import { changeRequestTone } from './ReleaseRecordEvidence';
 import { displayScore, type ReleaseRecord } from './useReleaseRecords';
+import { ReleaseTiming } from './ReleaseTiming';
+import { furthestDeployment, timingFor, type ReleaseTimingEntry } from './releaseTimingData';
 import { Count, IconButton, SectionTitle, StatusChip, type StatusTone, TextLink, Tooltip } from './ui';
 import type { TowerPrMark } from './mounts';
 import { markForPr } from './fleetMarks';
@@ -89,6 +91,7 @@ export function ReleaseRecordList({
   onOpen,
   onChangelog,
   marks,
+  timings,
 }: {
   records: ReleaseRecord[];
   totalKnown: number;
@@ -101,6 +104,8 @@ export function ReleaseRecordList({
   onChangelog?: () => void;
   /** PRs agents opened through Clearance (mounts.tsx): a record carrying one says whose. */
   marks?: TowerPrMark[];
+  /** glidepath-api's release timings (RO-6). Each row shows the furthest Flight environment's. */
+  timings?: ReleaseTimingEntry[];
 }) {
   const t = useHangarTokens();
   const classes = useStyles({ t });
@@ -131,6 +136,8 @@ export function ReleaseRecordList({
           const outcome = outcomeChip(record.outcome);
           const prAuthor = record.pullRequests[0]?.author;
           const agentMark = marks?.length ? record.pullRequests.map(pr => markForPr(marks, pr)).find(Boolean) : undefined;
+          const timed = furthestDeployment(record.deployments, flightEnvs);
+          const timing = timed?.cloud ? undefined : timingFor(timings, record.imageTag, timed?.env, timed?.cluster);
           return (
             <button
               key={record.id}
@@ -172,6 +179,12 @@ export function ReleaseRecordList({
                     </>
                   )}
                 </div>
+                {timing !== undefined && (
+                  <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                    <span className={classes.date}>{timed?.env}</span>
+                    <ReleaseTiming timing={timing} />
+                  </div>
+                )}
                 {flightEnvs && flightEnvs.length > 1 && (
                   <div className={classes.ladder} aria-label="Flight environments">
                     {flightEnvs.map(env => {

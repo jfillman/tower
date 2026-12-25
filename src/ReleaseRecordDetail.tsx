@@ -19,6 +19,8 @@ import { useReleaseRecordDoc, useSubmitHumanContext, type ReleaseRecordHumanCont
 import { countedSignoffs, useReleaseSignoff } from './releaseFlow';
 import { ReleaseSignoffPanel } from './ReleaseSignoffPanel';
 import { ReleaseOutcomePanel } from './ReleaseOutcome';
+import { ReleaseTiming } from './ReleaseTiming';
+import { timingFor, type ReleaseTimingEntry } from './releaseTimingData';
 import { ActionSelect, Button, Callout, ColumnLabel, EmptyNote, Fact, Hint, StatusChip, TextLink, Tooltip } from './ui';
 import { OPENING_PR, PrReceipt, PrRef, prFromSummary } from './ui/PrRef';
 import { isSignedAndAttested, platformSigned } from './supplyChain';
@@ -280,8 +282,11 @@ export function ReleaseRecordDetail({
   name,
   signoffEnv,
   allNames,
+  timings,
 }: {
   record: ReleaseRecord;
+  /** glidepath-api's release timings (RO-6), shown per environment. */
+  timings?: ReleaseTimingEntry[];
   /** Every release's name by image tag, to name the release that replaced or rolled back this one (R3). */
   allNames?: Map<string, string>;
   /** The release's name (ASPEN, BIRCH...), once the app's release history has loaded. */
@@ -576,6 +581,15 @@ export function ReleaseRecordDetail({
                     <span className={classes.promoEnv}>{p.toEnv}</span>
                     <span className={classes.promoWhen}>{formatDateTime(p.at)}</span>
                   </div>
+                ))}
+              </div>
+            )}
+            {timings && record.deployments.some(d => !d.cloud) && (
+              <div className={classes.kv}>
+                {record.deployments.filter(d => !d.cloud).map(d => (
+                  <Fact inline key={d.env} label={`Timing in ${d.env}`}>
+                    <ReleaseTiming timing={timingFor(timings, record.imageTag, d.env, d.cluster)} />
+                  </Fact>
                 ))}
               </div>
             )}

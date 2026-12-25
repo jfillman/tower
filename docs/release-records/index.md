@@ -218,6 +218,42 @@ for that tag at the same commit is linked, not recreated. The link reaches the r
   production cluster's Prometheus. "SLO burn read during the bake" stays a to-do until Tower reads it. Display only;
   Autoland is not available yet.
 
+## Release timing
+
+A release record row and the Deployments stage detail show how long the rollout took: **Total** (start to finish),
+**Progressing** (total minus manual pause) and **Waiting on approval** (manual pause), plus the rollout's completion
+status. A release has one timing per environment: the row shows the furthest Flight environment it reached, the open
+record shows each environment, and the stage detail shows the selected one.
+
+The values are glidepath-api's `duration` on its release records (Argo Rollouts 1.11's `status.duration`); Tower does
+not measure anything itself. What it says when a time is missing:
+
+| The release | Tower shows |
+|---|---|
+| Finished, no manual pause reported | Waiting `0s`, progressing equal to the total: the controller reports a pause total only when there was a pause |
+| Still running | Total and progressing `running`. Waiting is `known once a pause ends`, or the ended pauses' time `so far`: a pause is added when it ends |
+| Replaced, rolled back or closed before the controller reported a finish | `no finish recorded`, with the record's state (or `replaced`); never "running" |
+| Has not started here (its PR is open, just merged or closed) | `Timing: not started` |
+| Argo CD's sync failed and no timing is known | `Timing not known: sync failed`: the record does not say whether the rollout started |
+| Ran with no duration (an older controller), or its record was already swept | `Timing not recorded`, never zero |
+
+A rollout is over when it has a finish time, its record's state says so, or a newer release to the same environment and
+cluster has started; not when it has a completion status, which a rollback has while it still runs. When an image has
+several records in one environment, the release record shows the one whose rollout ran last, also when its time was not
+recorded. The stage detail of a delivery in flight shows that delivery's own record, matched by its pull request, so a
+rollback to an earlier image says "not started" until it runs, not that image's earlier time; until its record is read,
+and for a direct commit, which has no record, no timing is shown. Cloud environments have no Rollout, so no timing.
+
+Tower reads the timings through the backend's `GET /release-timing?appName=`, every minute while the page is visible. It
+answers `{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration
+unchanged and only the image, environment, cluster, creation time, pull request URL and state of the rest. A 404 (a backend without
+that route, or an app glidepath-api does not know) shows no timing at all. A failed read says "Couldn't load release timing"; if there was an earlier answer it stays,
+marked "Release timing is stale, last read ...".
+
+The Ops Wall's **Rollout duration** panel is separate: p50 and p95 of `rollout_duration_seconds` by status, from
+Prometheus (the same source as DORA), for the clusters whose controller metrics reach it, by default the control-plane
+cluster only. It says so when the query fails or there is nothing to show; see [components](../components.md).
+
 ## Where it lives, and what runs on its own
 
 ![Where a release's data lives: Tower talks only to Backstage's backend, which commits the draft to the app repo and publishes GitHub Releases there, opens record and outcome PRs and sets sign-off statuses in gitops-app, opens the release-mode PR in gitops-cluster-dev-tenants, reads outcomes from Glidepath's release-tracking ConfigMaps on the dev cluster, and announces releases through Backstage notifications](diagrams/02-where-it-lives.png)
@@ -247,6 +283,7 @@ Routes (all under `/api/glidepath`, Backstage's backend):
 | Route | Permission |
 |---|---|
 | `GET /release-records`, `GET /release-record` | signed in |
+| `GET /release-timing` | signed in |
 | `GET /release-draft`, `POST /release-draft` | `tower.release-record.edit` to save (owners) |
 | `GET /release-mode`, `POST /release-mode` | `tower.release.mode` to change (admins only) |
 | `GET /release-signoff`, `GET /release-planned`, `GET /release-calendar` | signed in |

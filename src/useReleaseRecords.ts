@@ -49,6 +49,8 @@ export interface ChangeCategoryCounts {
 export interface ReleaseRecordDeployment {
   env: string;
   cluster: string;
+  /** A cloud target: it has no Rollout, so no release timing. */
+  cloud?: boolean;
   deployedAt: string;
   // Whether this release's own image is THIS env's live image right now -
   // argoRevision/rolloutStrategy/canarySteps are only ever real for the
@@ -628,6 +630,7 @@ export function buildReleaseRecords(
       return {
         env: e.env,
         cluster: e.cluster,
+        cloud: e.cloud ? true : undefined,
         deployedAt: row.cells[e.env].date!,
         isLive: live,
         argoRevision: live ? e.argoRevision : undefined,
