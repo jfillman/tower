@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: No two paths differ only in case
         # A Mac's disk ignores case, so there './foo' finds Foo.tsx instead of foo.ts and the build breaks. This runner
@@ -28,7 +28,7 @@ jobs:
           clash="$(git ls-files | sed -E 's/\.(ts|js)x?$//' | sort -u | awk '{ k = tolower($0); if (k in seen) print seen[k] " <> " $0; seen[k] = $0 }')"
           if [ -n "$clash" ]; then echo "Paths that differ only in case:"; echo "$clash"; exit 1; fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           # Backstage 1.58 needs Node 24.15 or 26.13 and newer. Node 26 no longer ships corepack, which the next step uses.
           node-version: 24
