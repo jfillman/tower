@@ -23,9 +23,9 @@ jobs:
 
       - name: No two paths differ only in case
         # A Mac's disk ignores case, so there './foo' finds Foo.tsx instead of foo.ts and the build breaks. This runner
-        # can't see that. The last extension is left out, because an import has none.
+        # can't see that. The .ts/.js extension is left out, because an import has none.
         run: |
-          clash="$(git ls-files | sed -E 's/\.[^./]+$//' | sort -u | awk '{ k = tolower($0); if (k in seen) print seen[k] " <> " $0; seen[k] = $0 }')"
+          clash="$(git ls-files | sed -E 's/\.(ts|js)x?$//' | sort -u | awk '{ k = tolower($0); if (k in seen) print seen[k] " <> " $0; seen[k] = $0 }')"
           if [ -n "$clash" ]; then echo "Paths that differ only in case:"; echo "$clash"; exit 1; fi
 
       - uses: actions/setup-node@v4
