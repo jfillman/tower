@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api';
 import { pageHidden } from './livePoll';
-import { parseReleaseTimings, type ReleaseTimingEntry } from './releaseTiming';
+import { parseReleaseTimings, type ReleaseTimingEntry } from './releaseTimingData';
 
 // A running rollout's timing changes; a finished one's does not.
 const POLL_MS = 60_000;

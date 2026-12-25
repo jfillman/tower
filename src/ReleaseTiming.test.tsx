@@ -9,7 +9,7 @@ import {
   releaseTiming,
   timingFor,
   type ReleaseDuration,
-} from './releaseTiming';
+} from './releaseTimingData';
 import type { ReleaseRecord } from './useReleaseRecords';
 import { buildRolloutDurationRows, rolloutDurationQueries } from './fleet/rolloutDuration';
 

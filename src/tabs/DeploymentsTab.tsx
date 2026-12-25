@@ -18,7 +18,7 @@ import { TroubleshootBanner } from './deployments/TroubleshootBanner';
 import { useNamespaceEvents } from '../deployment/useNamespaceEvents';
 import type { RawPod } from '../deployment/problems';
 import { useReleaseDurations } from '../useReleaseDurations';
-import { timingFor } from '../releaseTiming';
+import { timingFor } from '../releaseTimingData';
 import { ReleaseTimingNote } from '../ReleaseTiming';
 import { StageDetail } from './deployments/StageDetail';
 import { ARGO_WATCH_POLL_MS, livePollMs, useFastLivePoll, usePageVisible } from '../livePoll';

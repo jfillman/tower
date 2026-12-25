@@ -18,7 +18,7 @@ import type { PullRequestSummary } from '../../pullRequests/usePullRequests';
 import { Button, EmptyNote, SectionTitle, StatusChip, TextLink, Tooltip } from '../../ui';
 import { PrRef, prFromSummary } from '../../ui/PrRef';
 import { ReleaseTiming } from '../../ReleaseTiming';
-import type { RecordTiming } from '../../releaseTiming';
+import type { RecordTiming } from '../../releaseTimingData';
 
 // Rollout controls (RolloutControls.tsx) sit in the "Rollout starts" and "Rollout completes" stage details, next
 // to the canary chart they act on (2026-09-16: "I want the canary panel to be part of the 'Rollout Starts'

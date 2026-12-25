@@ -1,6 +1,6 @@
 import { EmptyNote, StatusChip, Tooltip, type StatusTone } from './ui';
 import { relativeTime } from './shared/format';
-import { formatSeconds, releaseTiming, type RecordTiming } from './releaseTiming';
+import { formatSeconds, releaseTiming, type RecordTiming } from './releaseTimingData';
 import type { ReleaseDurations } from './useReleaseDurations';
 
 // The controller's CompletionStatus values (Argo Rollouts 1.11). Superseded, RolledBack and FastRolledBack are neutral.

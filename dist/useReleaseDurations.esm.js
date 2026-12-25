@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useApi, discoveryApiRef, fetchApiRef } from '@backstage/core-plugin-api';
 import { pageHidden } from './livePoll.esm.js';
-import { parseReleaseTimings } from './releaseTiming.esm.js';
+import { parseReleaseTimings } from './releaseTimingData.esm.js';
 
 const POLL_MS = 6e4;
 function useReleaseDurations(appName) {

@@ -1,7 +1,7 @@
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { EmptyNote, StatusChip } from './ui/index.esm.js';
 import { relativeTime } from './shared/format.esm.js';
-import { releaseTiming, formatSeconds } from './releaseTiming.esm.js';
+import { releaseTiming, formatSeconds } from './releaseTimingData.esm.js';
 import { Tooltip } from './ui/Tooltip.esm.js';
 
 function completionTone(status) {
@@ -65,4 +65,4 @@ function ReleaseTimingNote({ timings }) {
 }
 
 export { ReleaseTiming, ReleaseTimingNote };
-//# sourceMappingURL=ReleaseTiming2.esm.js.map
+//# sourceMappingURL=ReleaseTiming.esm.js.map

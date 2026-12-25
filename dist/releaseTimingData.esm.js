@@ -105,4 +105,4 @@ function furthestDeployment(deployments, flightEnvs) {
 }
 
 export { formatSeconds, furthestDeployment, parseReleaseDuration, parseReleaseTimings, releaseTiming, timingFor };
-//# sourceMappingURL=releaseTiming.esm.js.map
+//# sourceMappingURL=releaseTimingData.esm.js.map

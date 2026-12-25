@@ -17,8 +17,8 @@ import { useReleaseRecordDoc, useSubmitHumanContext } from './useReleaseRecordPe
 import { useReleaseSignoff, countedSignoffs } from './releaseFlow.esm.js';
 import { ReleaseSignoffPanel } from './ReleaseSignoffPanel.esm.js';
 import { ReleaseOutcomePanel } from './ReleaseOutcome.esm.js';
-import { ReleaseTiming } from './ReleaseTiming2.esm.js';
-import { timingFor } from './releaseTiming.esm.js';
+import { ReleaseTiming } from './ReleaseTiming.esm.js';
+import { timingFor } from './releaseTimingData.esm.js';
 import { TextLink, Button, ActionSelect, EmptyNote, Hint, Fact, StatusChip, ColumnLabel, Callout } from './ui/index.esm.js';
 import { PrRef, prFromSummary, OPENING_PR, PrReceipt } from './ui/PrRef.esm.js';
 import { isSignedAndAttested, platformSigned } from './supplyChain.esm.js';

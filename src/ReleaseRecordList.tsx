@@ -10,7 +10,7 @@ import { outcomeChip } from './ReleaseOutcome';
 import { changeRequestTone } from './ReleaseRecordEvidence';
 import { displayScore, type ReleaseRecord } from './useReleaseRecords';
 import { ReleaseTiming } from './ReleaseTiming';
-import { furthestDeployment, timingFor, type ReleaseTimingEntry } from './releaseTiming';
+import { furthestDeployment, timingFor, type ReleaseTimingEntry } from './releaseTimingData';
 import { Count, IconButton, SectionTitle, StatusChip, type StatusTone, TextLink, Tooltip } from './ui';
 import type { TowerPrMark } from './mounts';
 import { markForPr } from './fleetMarks';

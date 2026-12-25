@@ -20,7 +20,7 @@ import { countedSignoffs, useReleaseSignoff } from './releaseFlow';
 import { ReleaseSignoffPanel } from './ReleaseSignoffPanel';
 import { ReleaseOutcomePanel } from './ReleaseOutcome';
 import { ReleaseTiming } from './ReleaseTiming';
-import { timingFor, type ReleaseTimingEntry } from './releaseTiming';
+import { timingFor, type ReleaseTimingEntry } from './releaseTimingData';
 import { ActionSelect, Button, Callout, ColumnLabel, EmptyNote, Fact, Hint, StatusChip, TextLink, Tooltip } from './ui';
 import { OPENING_PR, PrReceipt, PrRef, prFromSummary } from './ui/PrRef';
 import { isSignedAndAttested, platformSigned } from './supplyChain';

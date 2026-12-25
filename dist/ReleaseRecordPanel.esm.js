@@ -4,7 +4,7 @@ import { makeStyles } from '@material-ui/core/styles';
 import { fontMono, useHangarTokens } from './brand/tokens.esm.js';
 import { StatusChip, TextLink } from './ui/index.esm.js';
 import { ReleaseRecordList } from './ReleaseRecordList.esm.js';
-import { ReleaseTimingNote } from './ReleaseTiming2.esm.js';
+import { ReleaseTimingNote } from './ReleaseTiming.esm.js';
 import { useReleaseDurations } from './useReleaseDurations.esm.js';
 import { ReleaseRecordDetail } from './ReleaseRecordDetail.esm.js';
 import { ReleaseRecordCompare } from './ReleaseRecordCompare.esm.js';

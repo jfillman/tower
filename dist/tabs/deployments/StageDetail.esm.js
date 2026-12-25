@@ -15,7 +15,7 @@ import { RolloutControls } from './RolloutControls.esm.js';
 import { imageTag } from '../../types.esm.js';
 import { SectionTitle, EmptyNote, StatusChip, TextLink, Button } from '../../ui/index.esm.js';
 import { PrRef, prFromSummary } from '../../ui/PrRef.esm.js';
-import { ReleaseTiming } from '../../ReleaseTiming2.esm.js';
+import { ReleaseTiming } from '../../ReleaseTiming.esm.js';
 import { Tooltip } from '../../ui/Tooltip.esm.js';
 
 function rolloutControlsFor(env) {
