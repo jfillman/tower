@@ -239,13 +239,14 @@ not measure anything itself. What it says when a time is missing:
 
 A rollout is over when it has a finish time, its record's state says so, or a newer release to the same environment and
 cluster has started; not when it has a completion status, which a rollback has while it still runs. When an image has
-several records in one environment, the release record shows the newest one that started. The stage detail of a delivery
-in flight shows the newest one whatever its state, so a rollback to an earlier image says "not started" until it runs,
-not that image's earlier time. Cloud environments have no Rollout, so no timing.
+several records in one environment, the release record shows the one whose rollout ran last, also when its time was not
+recorded. The stage detail of a delivery in flight shows that delivery's own record, matched by its pull request, so a
+rollback to an earlier image says "not started" until it runs, not that image's earlier time; until its record is read,
+no timing is shown. Cloud environments have no Rollout, so no timing.
 
 Tower reads the timings through the backend's `GET /release-timing?appName=`, every minute while the page is visible. It
 answers `{ "releases": [...] }`: the records of glidepath-api's `GET /v1/apps/{app}/releases`, with the duration
-unchanged and only the image, environment, cluster, creation time and state of the rest. A 404 (a backend without
+unchanged and only the image, environment, cluster, creation time, pull request URL and state of the rest. A 404 (a backend without
 that route, or an app glidepath-api does not know) shows no timing at all. A failed read says "Couldn't load release timing"; if there was an earlier answer it stays,
 marked "Release timing is stale, last read ...".
 

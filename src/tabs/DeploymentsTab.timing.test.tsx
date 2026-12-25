@@ -57,36 +57,47 @@ const pr = (number: number, title: string, at: string, state: 'open' | 'merged')
   state,
   mergedAt: state === 'merged' ? at : undefined,
 });
-const entry = (imageTag: string, prCreatedAt: string, state: string, started: boolean) => ({
+const entry = (prNumber: number, imageTag: string, prCreatedAt: string, state: string, finishedAt?: string) => ({
   imageTag,
   env: 'prod',
   cluster: 'c1',
   prCreatedAt,
+  prUrl: `https://github.com/o/gitops-bags/pull/${prNumber}`,
   state,
-  duration: started
-    ? { startedAt: '2026-12-01T10:00:00Z', finishedAt: '2026-12-01T10:05:00Z', manualPauseSeconds: null, completionStatus: 'Promoted' }
+  duration: finishedAt
+    ? { startedAt: '2026-12-01T10:00:00Z', finishedAt, manualPauseSeconds: null, completionStatus: 'Promoted' }
     : null,
 });
 const releaseA = pr(1, 'Release: bags to prod @ 1.0.0-aaa', '2026-12-01T09:00:00Z', 'merged');
 const releaseB = pr(2, 'Release: bags to prod @ 1.0.1-bbb', '2026-12-02T09:00:00Z', 'merged');
-const ranA = entry('1.0.0-aaa', '2026-12-01T09:00:00Z', 'superseded', true);
+const ranA = entry(1, '1.0.0-aaa', '2026-12-01T09:00:00Z', 'superseded', '2026-12-01T10:05:00Z');
+const ranB = entry(2, '1.0.1-bbb', '2026-12-02T09:00:00Z', 'healthy', '2026-12-01T10:07:00Z');
 
 const renderTab = () => render(<MemoryRouter><DeploymentsTab /></MemoryRouter>);
 
 describe('DeploymentsTab release timing', () => {
   it('says a rollback to an earlier image has not started, instead of showing that image\'s earlier run', () => {
     mockPrs = [releaseA, releaseB, pr(3, 'Rollback: bags prod to 1.0.0-aaa', '2026-12-03T09:00:00Z', 'open')];
-    mockEntries = [ranA, entry('1.0.1-bbb', '2026-12-02T09:00:00Z', 'healthy', true), entry('1.0.0-aaa', '2026-12-03T09:00:00Z', 'proposed', false)];
+    mockEntries = [ranA, ranB, entry(3, '1.0.0-aaa', '2026-12-03T09:00:00Z', 'proposed')];
     renderTab();
     expect(screen.getByText('Timing: not started')).toBeTruthy();
     expect(screen.queryByText('Total 5m')).toBeNull();
   });
 
+  it('shows no timing for a rollback whose own record is not read yet', () => {
+    mockPrs = [releaseA, releaseB, pr(3, 'Rollback: bags prod to 1.0.0-aaa', '2026-12-03T09:00:00Z', 'open')];
+    mockEntries = [ranA, ranB];
+    renderTab();
+    expect(screen.queryByText(/^Total/)).toBeNull();
+    expect(screen.queryByText(/^Timing/)).toBeNull();
+  });
+
   it('shows the finished run when nothing is in flight, past a newer record that never ran', () => {
     mockPrs = [releaseA, releaseB];
-    mockEntries = [ranA, entry('1.0.1-bbb', '2026-12-02T09:00:00Z', 'healthy', true), entry('1.0.1-bbb', '2026-12-03T09:00:00Z', 'closed', false)];
+    mockEntries = [ranA, ranB, entry(4, '1.0.1-bbb', '2026-12-03T09:00:00Z', 'closed')];
     renderTab();
-    expect(screen.getByText('Total 5m')).toBeTruthy();
+    expect(screen.getByText('Total 7m')).toBeTruthy();
+    expect(screen.queryByText('Total 5m')).toBeNull();
     expect(screen.queryByText('Timing: not started')).toBeNull();
   });
 });

@@ -73,6 +73,7 @@ function parseReleaseTimings(body) {
         env: data.env,
         cluster: data.cluster ?? "",
         prCreatedAt: data.prCreatedAt ?? "",
+        prUrl: data.prUrl || void 0,
         state: data.state || void 0,
         duration: parseReleaseDuration(record?.duration)
       }
@@ -87,11 +88,18 @@ function ranAfter(e, record) {
   if (a !== void 0 && b !== void 0 && a !== b) return a > b;
   return Boolean(record.prCreatedAt) && e.prCreatedAt > record.prCreatedAt;
 }
-function timingFor(entries, tag, env, cluster, pick = "started") {
+function timingFor(entries, tag, env, cluster, inFlight) {
   if (!entries || !tag || !env) return void 0;
   const records = entries.filter((e) => e.imageTag === tag && sameTarget(e, env, cluster)).sort((a, b) => b.prCreatedAt.localeCompare(a.prCreatedAt));
-  const started = records.find((e) => startOf(e.duration) !== void 0) ?? records.find((e) => !NOT_STARTED_STATES.has(e.state ?? ""));
-  const record = (pick === "started" ? started : void 0) ?? records[0];
+  let record;
+  if (inFlight?.prUrl) {
+    const prUrl = inFlight.prUrl.toLowerCase();
+    record = records.find((e) => e.prUrl?.toLowerCase() === prUrl);
+    if (!record) return void 0;
+  } else if (!inFlight) {
+    record = records.filter(hasStarted).reduce((last, e) => last && !ranAfter(e, last) ? last : e, void 0) ?? records.find((e) => !NOT_STARTED_STATES.has(e.state ?? ""));
+  }
+  record ??= records[0];
   if (!record) return null;
   const replaced = entries.some((e) => sameTarget(e, record.env, record.cluster) && hasStarted(e) && ranAfter(e, record));
   return { ...record, replaced };

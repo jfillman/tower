@@ -148,9 +148,10 @@ describe('release timing', () => {
 });
 
 describe('timing per environment', () => {
+  const prUrl = (prCreatedAt: string) => `https://github.com/o/gitops-bags/pull/${prCreatedAt.slice(8, 10)}`;
   const record = (env: string, duration: unknown, prCreatedAt = '2026-12-01T09:00:00Z', state = 'healthy', tag = '1.1.1-e9080a0') => ({
     name: `release-tracking-${env}-${prCreatedAt}`,
-    data: { image: `ghcr.io/o/bags:${tag}@sha256:abc`, env, cluster: 'c1', prCreatedAt, state },
+    data: { image: `ghcr.io/o/bags:${tag}@sha256:abc`, env, cluster: 'c1', prCreatedAt, state, prUrl: prUrl(prCreatedAt) },
     duration,
   });
 
@@ -194,11 +195,39 @@ describe('timing per environment', () => {
       record('prod', full, '2026-12-02T09:00:00Z', 'healthy', '1.1.2-bbb'),
     ];
     const proposed = parseReleaseTimings({ releases: [...history, record('prod', null, '2026-12-03T09:00:00Z', 'proposed', a)] });
-    expect(releaseTiming(timingFor(proposed, a, 'prod', 'c1', 'newest'))).toMatchObject({ recorded: false, notStarted: true });
+    expect(releaseTiming(timingFor(proposed, a, 'prod', 'c1', { prUrl: prUrl('2026-12-03T09:00:00Z') }))).toMatchObject({ recorded: false, notStarted: true });
     // The record row still says how long the image took when it ran.
     expect(releaseTiming(timingFor(proposed, a, 'prod', 'c1')).totalSeconds).toBe(723);
     const started = parseReleaseTimings({ releases: [...history, record('prod', running, '2026-12-03T09:00:00Z', 'progressing', a)] });
-    expect(releaseTiming(timingFor(started, a, 'prod', 'c1', 'newest')).inProgress).toBe(true);
+    expect(releaseTiming(timingFor(started, a, 'prod', 'c1', { prUrl: prUrl('2026-12-03T09:00:00Z') })).inProgress).toBe(true);
+  });
+
+  it('shows nothing for a delivery in flight whose record is not read yet, not the earlier run of the same image', () => {
+    const entries = parseReleaseTimings({ releases: [record('prod', full, '2026-12-01T09:00:00Z', 'superseded')] });
+    const tag = '1.1.1-e9080a0';
+    expect(timingFor(entries, tag, 'prod', 'c1', { prUrl: prUrl('2026-12-03T09:00:00Z') })).toBeUndefined();
+    expect(timingFor(entries, tag, 'prod', 'c1', { prUrl: prUrl('2026-12-01T09:00:00Z').toUpperCase() })?.duration).toEqual(full);
+    // A delivery made by a commit has no pull request to match on.
+    expect(timingFor(entries, tag, 'prod', 'c1', {})?.duration).toEqual(full);
+  });
+
+  it('takes the run that started last, not the one whose PR is newer', () => {
+    const entries = parseReleaseTimings({
+      releases: [
+        record('prod', { ...running, startedAt: '2026-12-03T12:00:00Z' }, '2026-12-01T09:00:00Z', 'progressing'),
+        record('prod', { ...running, startedAt: '2026-12-03T11:00:00Z' }, '2026-12-02T09:00:00Z', 'sync-failed'),
+      ],
+    });
+    const timing = timingFor(entries, '1.1.1-e9080a0', 'prod', 'c1');
+    expect(timing?.duration?.startedAt).toBe('2026-12-03T12:00:00Z');
+    expect(releaseTiming(timing)).toMatchObject({ inProgress: true, endedAs: undefined });
+  });
+
+  it('says "not recorded" for a last run without a time, not the time of an older run', () => {
+    const entries = parseReleaseTimings({
+      releases: [record('prod', full, '2026-12-01T09:00:00Z', 'superseded'), record('prod', null, '2026-12-02T09:00:00Z', 'progressing')],
+    });
+    expect(releaseTiming(timingFor(entries, '1.1.1-e9080a0', 'prod', 'c1'))).toMatchObject({ recorded: false, notStarted: false });
   });
 
   it('takes a sync-failed release as over once a newer one of any image started there', () => {

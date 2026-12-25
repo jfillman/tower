@@ -196,7 +196,7 @@ function DeploymentsTab() {
   const hasSupplyChain = Boolean(provenance) && (provenance.loading || Boolean(provenance.data));
   const rolloutProgress = env.workload?.kind === "Rollout" ? env.workload.canaryProgress : void 0;
   const activeDelivery = delivery.current ?? delivery.previous;
-  const releaseTiming = env.cloud || !activeDelivery ? void 0 : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster, delivery.current ? "newest" : "started");
+  const releaseTiming = env.cloud || !activeDelivery ? void 0 : timingFor(releaseTimings.entries, deliveryTag(activeDelivery), env.env, env.cluster, delivery.current && { prUrl: delivery.current.pr?.url });
   const incomingTag = delivery.current ? deliveryTag(delivery.current) : void 0;
   let liveTag;
   if (incomingTag) {

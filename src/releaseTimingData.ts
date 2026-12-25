@@ -125,6 +125,8 @@ export interface ReleaseTimingEntry extends RecordTiming {
   env: string;
   cluster: string;
   prCreatedAt: string;
+  /** The release's pull request, which tells two releases of the same image apart; undefined when the record has none. */
+  prUrl?: string;
 }
 
 /** Reads the backend's GET /release-timing: `releases` are glidepath-api's records (`{ name, data, duration }`). */
@@ -141,6 +143,7 @@ export function parseReleaseTimings(body: unknown): ReleaseTimingEntry[] | undef
         env: data.env,
         cluster: data.cluster ?? '',
         prCreatedAt: data.prCreatedAt ?? '',
+        prUrl: data.prUrl || undefined,
         state: data.state || undefined,
         duration: parseReleaseDuration(record?.duration),
       },
@@ -167,27 +170,36 @@ function ranAfter(e: ReleaseTimingEntry, record: ReleaseTimingEntry): boolean {
 
 /**
  * The timing of one image in one environment. An image can have several records there (it was rolled back to, or
- * released again). `pick` says which one counts:
- *   started  how long the image took: its newest record that started. A newer one that never ran (its PR open, just
- *            merged or closed) does not hide the earlier run. With none started, a record that ran unrecorded comes
- *            before one that has not run.
- *   newest   the delivery in flight: its newest record whatever its state, so an earlier run is not shown as this one.
- * undefined: the records are not read, so show nothing. null: they are, and there is none for it.
+ * released again). Which one counts:
+ *   without `inFlight`  how long the image took: the record whose rollout ran last (ranAfter), also when its time was not
+ *            recorded, so an older run's time is not shown as the last one's. One that never ran (its PR open, just
+ *            merged or closed) does not count. With none started, one that may have (sync-failed) comes before the rest.
+ *   with `inFlight`     that delivery's own record, by its pull request: an earlier run of the same image is not it.
+ *            Until the record is read there is nothing to show. A delivery with no pull request takes the newest record.
+ * undefined: the records, or this delivery's, are not read, so show nothing. null: they are, and there is none for it.
  */
 export function timingFor(
   entries: ReleaseTimingEntry[] | undefined,
   tag: string | undefined,
   env: string | undefined,
   cluster?: string,
-  pick: 'started' | 'newest' = 'started',
+  inFlight?: { prUrl?: string },
 ): RecordTiming | null | undefined {
   if (!entries || !tag || !env) return undefined;
   const records = entries
     .filter(e => e.imageTag === tag && sameTarget(e, env, cluster))
     .sort((a, b) => b.prCreatedAt.localeCompare(a.prCreatedAt));
-  const started =
-    records.find(e => startOf(e.duration) !== undefined) ?? records.find(e => !NOT_STARTED_STATES.has(e.state ?? ''));
-  const record = (pick === 'started' ? started : undefined) ?? records[0];
+  let record: ReleaseTimingEntry | undefined;
+  if (inFlight?.prUrl) {
+    const prUrl = inFlight.prUrl.toLowerCase();
+    record = records.find(e => e.prUrl?.toLowerCase() === prUrl);
+    if (!record) return undefined;
+  } else if (!inFlight) {
+    record =
+      records.filter(hasStarted).reduce<ReleaseTimingEntry | undefined>((last, e) => (last && !ranAfter(e, last) ? last : e), undefined) ??
+      records.find(e => !NOT_STARTED_STATES.has(e.state ?? ''));
+  }
+  record ??= records[0];
   if (!record) return null;
   // glidepath marks a replaced release superseded, except one in sync-failed: that one keeps its state for good.
   const replaced = entries.some(e => sameTarget(e, record.env, record.cluster) && hasStarted(e) && ranAfter(e, record));
