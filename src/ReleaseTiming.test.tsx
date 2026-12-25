@@ -207,8 +207,10 @@ describe('timing per environment', () => {
     const tag = '1.1.1-e9080a0';
     expect(timingFor(entries, tag, 'prod', 'c1', { prUrl: prUrl('2026-12-03T09:00:00Z') })).toBeUndefined();
     expect(timingFor(entries, tag, 'prod', 'c1', { prUrl: prUrl('2026-12-01T09:00:00Z').toUpperCase() })?.duration).toEqual(full);
-    // A delivery made by a commit has no pull request to match on.
-    expect(timingFor(entries, tag, 'prod', 'c1', {})?.duration).toEqual(full);
+    // A direct commit has no pull request and no record: the earlier run is not its own either.
+    expect(timingFor(entries, tag, 'prod', 'c1', {})).toBeUndefined();
+    const noUrl = entries!.map(e => ({ ...e, prUrl: undefined }));
+    expect(timingFor(noUrl, tag, 'prod', 'c1', {})).toBeUndefined();
   });
 
   it('takes the run that started last, not the one whose PR is newer', () => {

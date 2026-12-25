@@ -92,15 +92,14 @@ function timingFor(entries, tag, env, cluster, inFlight) {
   if (!entries || !tag || !env) return void 0;
   const records = entries.filter((e) => e.imageTag === tag && sameTarget(e, env, cluster)).sort((a, b) => b.prCreatedAt.localeCompare(a.prCreatedAt));
   let record;
-  if (inFlight?.prUrl) {
-    const prUrl = inFlight.prUrl.toLowerCase();
-    record = records.find((e) => e.prUrl?.toLowerCase() === prUrl);
+  if (inFlight) {
+    const prUrl = inFlight.prUrl?.toLowerCase();
+    record = prUrl ? records.find((e) => e.prUrl?.toLowerCase() === prUrl) : void 0;
     if (!record) return void 0;
-  } else if (!inFlight) {
-    record = records.filter(hasStarted).reduce((last, e) => last && !ranAfter(e, last) ? last : e, void 0) ?? records.find((e) => !NOT_STARTED_STATES.has(e.state ?? ""));
+  } else {
+    record = records.filter(hasStarted).reduce((last, e) => last && !ranAfter(e, last) ? last : e, void 0) ?? records.find((e) => !NOT_STARTED_STATES.has(e.state ?? "")) ?? records[0];
+    if (!record) return null;
   }
-  record ??= records[0];
-  if (!record) return null;
   const replaced = entries.some((e) => sameTarget(e, record.env, record.cluster) && hasStarted(e) && ranAfter(e, record));
   return { ...record, replaced };
 }

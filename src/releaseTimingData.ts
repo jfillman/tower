@@ -175,7 +175,7 @@ function ranAfter(e: ReleaseTimingEntry, record: ReleaseTimingEntry): boolean {
  *            recorded, so an older run's time is not shown as the last one's. One that never ran (its PR open, just
  *            merged or closed) does not count. With none started, one that may have (sync-failed) comes before the rest.
  *   with `inFlight`     that delivery's own record, by its pull request: an earlier run of the same image is not it.
- *            Until the record is read there is nothing to show. A delivery with no pull request takes the newest record.
+ *            Until the record is read there is nothing to show. A direct commit has no pull request and no record.
  * undefined: the records, or this delivery's, are not read, so show nothing. null: they are, and there is none for it.
  */
 export function timingFor(
@@ -190,17 +190,17 @@ export function timingFor(
     .filter(e => e.imageTag === tag && sameTarget(e, env, cluster))
     .sort((a, b) => b.prCreatedAt.localeCompare(a.prCreatedAt));
   let record: ReleaseTimingEntry | undefined;
-  if (inFlight?.prUrl) {
-    const prUrl = inFlight.prUrl.toLowerCase();
-    record = records.find(e => e.prUrl?.toLowerCase() === prUrl);
+  if (inFlight) {
+    const prUrl = inFlight.prUrl?.toLowerCase();
+    record = prUrl ? records.find(e => e.prUrl?.toLowerCase() === prUrl) : undefined;
     if (!record) return undefined;
-  } else if (!inFlight) {
+  } else {
     record =
       records.filter(hasStarted).reduce<ReleaseTimingEntry | undefined>((last, e) => (last && !ranAfter(e, last) ? last : e), undefined) ??
-      records.find(e => !NOT_STARTED_STATES.has(e.state ?? ''));
+      records.find(e => !NOT_STARTED_STATES.has(e.state ?? '')) ??
+      records[0];
+    if (!record) return null;
   }
-  record ??= records[0];
-  if (!record) return null;
   // glidepath marks a replaced release superseded, except one in sync-failed: that one keeps its state for good.
   const replaced = entries.some(e => sameTarget(e, record.env, record.cluster) && hasStarted(e) && ranAfter(e, record));
   return { ...record, replaced };
