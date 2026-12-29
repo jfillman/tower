@@ -6,7 +6,7 @@
 #     strace/gdb (SYS_PTRACE). Allowing them would be its own decision, in the policies, not here.
 # Built for amd64 and arm64 (the fleet runs both), signed keylessly with cosign from this repo's workflow
 # (.github/workflows/debug-image.yml), and pinned by digest in the backend and the admission policies.
-FROM docker.io/library/alpine:3.22@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8
+FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 RUN apk add --no-cache \
       bind-tools \
