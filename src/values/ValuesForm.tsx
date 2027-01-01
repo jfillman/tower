@@ -1390,7 +1390,8 @@ export function ConfigEditor({
 
   const [copyNote, setCopyNote] = useState<{ text: string; bad?: boolean } | undefined>();
   // Loads another environment's values into the form as edits (the saved values are untouched until a pull request merges).
-  // rollout.image is the one field never copied: deploy automation owns each environment's own image.
+  // rollout.image is never copied: deploy automation owns each environment's own image. notifications is not copied
+  // either: the form does not read it.
   const applyValues = (incoming: Partial<Record<ConfigTopLevelField, unknown>>) => {
     const values = { ...incoming } as Partial<Record<ConfigTopLevelField, unknown>>;
     if (values.rollout && typeof values.rollout === 'object') {
