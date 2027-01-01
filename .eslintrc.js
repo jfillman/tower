@@ -17,13 +17,17 @@ module.exports = {
     'eslint:recommended',
     'plugin:@typescript-eslint/recommended',
     'plugin:react/recommended',
-    'plugin:react-hooks/recommended',
   ],
   settings: {
     react: { version: 'detect' },
   },
   env: { browser: true, es2022: true, node: true },
   rules: {
+    // The two classic hooks rules, by name. From version 7 the plugin's recommended preset also turns on the React
+    // Compiler rules (set-state-in-effect, refs, purity and others), about 100 findings in this code. Adopting those is
+    // its own piece of work, one rule at a time.
+    'react-hooks/rules-of-hooks': 'error',
+    'react-hooks/exhaustive-deps': 'warn',
     'react/prop-types': 'off',
     'react/react-in-jsx-scope': 'off',
     // Backstage's own real lint config (as run inside the backstage repo)
