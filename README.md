@@ -123,6 +123,9 @@ yarn test
 yarn build    # produces dist/, same output shape backstage-cli's package build gives any plugin
 ```
 
+`dist/` is committed. If CI's "Committed dist/ matches the build" check fails, run `yarn build`, or download the
+failed run's `dist` artifact (kept 3 days) and replace `dist/` with it, then commit `dist/`.
+
 ### Seeing changes in a real Backstage app
 
 There's no live-link/watch mode against a consumer app today - iterate here, then cut a release

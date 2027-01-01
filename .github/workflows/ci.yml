@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: No two paths differ only in case
         # A Mac's disk ignores case, so there './foo' finds Foo.tsx instead of foo.ts and the build breaks. This runner
@@ -28,7 +28,7 @@ jobs:
           clash="$(git ls-files | sed -E 's/\.(ts|js)x?$//' | sort -u | awk '{ k = tolower($0); if (k in seen) print seen[k] " <> " $0; seen[k] = $0 }')"
           if [ -n "$clash" ]; then echo "Paths that differ only in case:"; echo "$clash"; exit 1; fi
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Backstage 1.58 needs Node 24.15 or 26.13 and newer. Node 26 no longer ships corepack, which the next step uses.
           node-version: 24
@@ -57,9 +57,20 @@ jobs:
         run: yarn build
 
       - name: Committed dist/ matches the build
+        id: dist
         # Consumers install dist/ from the tag as committed (RELEASING.md), so a commit whose dist/ differs from its own
         # build would ship code no test ran against.
         run: |
           git diff --exit-code --stat -- dist/
           untracked="$(git ls-files --others --exclude-standard -- dist/)"
           if [ -n "$untracked" ]; then echo "dist/ files the build made but the commit lacks:"; echo "$untracked"; exit 1; fi
+
+      - name: Upload the built dist/
+        # Only when the step above failed: the artifact is the dist/ to commit (README.md, "Working on Tower itself").
+        if: failure() && steps.dist.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
