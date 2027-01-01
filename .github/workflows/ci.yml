@@ -57,9 +57,20 @@ jobs:
         run: yarn build
 
       - name: Committed dist/ matches the build
+        id: dist
         # Consumers install dist/ from the tag as committed (RELEASING.md), so a commit whose dist/ differs from its own
         # build would ship code no test ran against.
         run: |
           git diff --exit-code --stat -- dist/
           untracked="$(git ls-files --others --exclude-standard -- dist/)"
           if [ -n "$untracked" ]; then echo "dist/ files the build made but the commit lacks:"; echo "$untracked"; exit 1; fi
+
+      - name: Upload the built dist/
+        # Only when the step above failed: the artifact is the dist/ to commit (README.md, "Working on Tower itself").
+        if: failure() && steps.dist.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
