@@ -131,6 +131,16 @@ describe('values form round trip: fields the form has no control for survive', (
     expect(patchOf().httpRoute).toEqual(expected);
   });
 
+  it('notifications: deprecated in the chart, so the Release tab has no control for it and an edit never writes it', () => {
+    open(rich);
+    tab('Release');
+    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
+    expect(screen.queryByText(/Slack/)).toBeNull();
+    tab('Workload');
+    edit(() => screen.getByDisplayValue('30s'), '15s');
+    expect(Object.keys(patchOf())).toEqual(['serviceMonitor']);
+  });
+
   it('serviceMonitor: port and additional labels', () => {
     open(rich);
     edit(() => screen.getByDisplayValue('30s'), '15s');
