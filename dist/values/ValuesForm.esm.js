@@ -709,8 +709,6 @@ function buildFormState(values) {
   const networkPolicy = asRecord(values.networkPolicy);
   const pdb = asRecord(values.podDisruptionBudget);
   const serviceMonitor = asRecord(values.serviceMonitor);
-  const notifications = asRecord(values.notifications);
-  const slack = asRecord(notifications.slack);
   const envList = Array.isArray(values.env) ? values.env : [];
   const serviceAccount = asRecord(values.serviceAccount);
   const imagePullSecrets = Array.isArray(serviceAccount.imagePullSecrets) ? serviceAccount.imagePullSecrets.map((s) => ({ name: s.name ?? "" })) : [];
@@ -765,8 +763,6 @@ function buildFormState(values) {
     serviceMonitorPort: typeof serviceMonitor.port === "string" ? serviceMonitor.port : "",
     serviceMonitorLabels: parseAnnotationRows(serviceMonitor.additionalLabels),
     meta: Object.fromEntries(METADATA_FIELDS.map((m) => [m.field, parseAnnotationRows(rollout[m.field])])),
-    slackEnabled: Boolean(slack.enabled ?? false),
-    slackChannel: typeof slack.channel === "string" ? slack.channel : "",
     envVars: envList.map(parseEnvRow),
     configMaps: parseConfigMapRows(values.configMaps),
     secrets: parseSecretRows(values.secrets),
@@ -1087,7 +1083,6 @@ function ConfigEditor({
   if (fieldsChanged(["networkPolicyEnabled", "networkPolicyAllowIngressFromIngressController", "networkPolicyGatewayNs", "networkPolicyGatewaySelectorYaml", "networkPolicyGatewayAdvanced", "networkPolicyIngressFrom", "networkPolicyEgressTo", "networkPolicyExtraIngress", "networkPolicyExtraEgress"])) dirty.add("networkPolicy");
   if (fieldsChanged(["pdbEnabled", "pdbMinAvailable", "pdbMaxUnavailable"])) dirty.add("podDisruptionBudget");
   if (fieldsChanged(["serviceMonitorEnabled", "serviceMonitorPath", "serviceMonitorInterval", "serviceMonitorPort", "serviceMonitorLabels"])) dirty.add("serviceMonitor");
-  if (fieldsChanged(["slackEnabled", "slackChannel"])) dirty.add("notifications");
   if (fieldsChanged(["envVars"])) dirty.add("env");
   if (fieldsChanged(["configMaps"])) dirty.add("configMaps");
   if (fieldsChanged(["secrets"])) dirty.add("secrets");
@@ -1236,10 +1231,6 @@ function ConfigEditor({
       };
       summary.push(`serviceMonitor: ${form.serviceMonitorEnabled ? `enabled, scraping ${form.serviceMonitorPath} every ${form.serviceMonitorInterval}` : "disabled"}`);
     }
-    if (dirty.has("notifications")) {
-      patch.notifications = { ...asRecord(values.notifications), slack: { enabled: form.slackEnabled, channel: form.slackChannel } };
-      summary.push(`notifications.slack: ${form.slackEnabled ? `enabled${form.slackChannel ? ` (${form.slackChannel})` : ""}` : "disabled"}`);
-    }
     if (dirty.has("env")) {
       patch.env = buildEnvValue(form.envVars);
       summary.push(`env: ${patch.env.length} variable(s) set`);
@@ -1309,7 +1300,7 @@ function ConfigEditor({
   const fieldsDirty = (keys) => fieldsChanged(keys);
   const tabDirty = {
     workload: rolloutEnabled !== originalRolloutEnabled || fieldsDirty(["replicas", "ports", "resourcesRequestsCpu", "resourcesRequestsMemory", "resourcesLimitsCpu", "resourcesLimitsMemory", "liveness", "readiness", "meta"]) || dirty.has("autoscaling") || dirty.has("podDisruptionBudget") || dirty.has("serviceMonitor") || advanced.rolloutPod !== originalAdvanced.rolloutPod,
-    release: stepsCurrentText !== originalStepsRaw || advanced.rolloutStrategy !== originalAdvanced.rolloutStrategy || dirty.has("notifications") || dirty.has("analysisTemplates") || dirty.has("slos"),
+    release: stepsCurrentText !== originalStepsRaw || advanced.rolloutStrategy !== originalAdvanced.rolloutStrategy || dirty.has("analysisTemplates") || dirty.has("slos"),
     networking: dirty.has("ingress") || dirty.has("httpRoute") || dirty.has("networkPolicy"),
     config: dirty.has("env") || dirty.has("configMaps") || dirty.has("volumes"),
     components: dirty.has("components"),
@@ -1770,14 +1761,6 @@ function ConfigEditor({
           ] }),
           /* @__PURE__ */ jsx(Typography, { className: classes.hint, children: "Registry credentials are already attached to every namespace automatically - this is only for an additional, app-specific pull secret." })
         ] })
-      ] }),
-      tab === "release" && /* @__PURE__ */ jsxs(Section, { title: "Notifications", dirty: dirty.has("notifications"), classes, children: [
-        /* @__PURE__ */ jsxs("div", { className: classes.switchRow, children: [
-          /* @__PURE__ */ jsx(Switch, { checked: form.slackEnabled, onChange: (e) => setF("slackEnabled", e.target.checked, "notifications") }),
-          /* @__PURE__ */ jsx(Typography, { className: classes.switchLabel, children: "AI-triage Slack notifications" })
-        ] }),
-        form.slackEnabled && /* @__PURE__ */ jsx("div", { className: classes.grid, style: { marginTop: 10 }, children: /* @__PURE__ */ jsx(Field, { label: "Channel (optional)", classes, children: /* @__PURE__ */ jsx("input", { className: classes.input, placeholder: "e.g. #your-channel", value: form.slackChannel, onChange: (e) => setF("slackChannel", e.target.value, "notifications") }) }) }),
-        /* @__PURE__ */ jsx(Typography, { className: classes.hint, children: "The webhook URL itself is never edited here - it's an Infisical secret, not a values.yaml field." })
       ] }),
       tab === "config" && /* @__PURE__ */ jsx(Section, { title: "Environment variables", dirty: dirty.has("env"), classes, children: /* @__PURE__ */ jsxs("div", { className: classes.rowList, children: [
         form.envVars.map((v, i) => {
